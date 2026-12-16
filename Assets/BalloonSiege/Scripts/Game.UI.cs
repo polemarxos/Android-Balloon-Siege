@@ -85,7 +85,10 @@ namespace BalloonSiege
 
         Font Body => fonts.TryGetValue("Nunito", out var f) ? f : null;
         Font HeadOf(Theme t) => fonts.TryGetValue(t.font, out var f) ? f : Body;
-        Font Head => HeadOf(th);
+        /// <summary>The clear, round UI font for buttons, titles, numbers and the top bar (every look).</summary>
+        Font Head => fonts.TryGetValue("Fredoka", out var f) ? f : Body;
+        /// <summary>The look's own decorative font: only for the logo and the big stage banners.</summary>
+        Font Logo => HeadOf(th);
 
         GUIStyle Style(Font f, int size, TextAnchor a, bool wrap)
         {
@@ -93,6 +96,8 @@ namespace BalloonSiege
             if (!styles.TryGetValue(k, out var st))
             {
                 st = new GUIStyle(GUI.skin.label) { font = f, fontSize = size, alignment = a, wordWrap = wrap, clipping = TextClipping.Overflow, richText = false };
+                // the body font is drawn bold: thin letters are hard to read on a phone
+                if (f != null && f.name == "Nunito") st.fontStyle = FontStyle.Bold;
                 st.padding = new RectOffset(0, 0, 0, 0); st.margin = new RectOffset(0, 0, 0, 0);
                 styles[k] = st;
             }
@@ -102,9 +107,17 @@ namespace BalloonSiege
         void Txt(Rect r, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleCenter, Font f = null, bool wrap = false)
         {
             var st = Style(f ?? Body, size, a, wrap);
+            // light text gets a soft dark shadow so it stays readable on any background
+            if (Lum(c) > 0.55f && c.a > 0.3f && !noShadow)
+            {
+                float o = Mathf.Max(2f, size * 0.07f);
+                st.normal.textColor = new Color(0f, 0f, 0f, 0.55f * c.a);
+                GUI.Label(new Rect(r.x + o * 0.3f, r.y + o, r.width, r.height), s, st);
+            }
             st.normal.textColor = c;
             GUI.Label(r, s, st);
         }
+        bool noShadow;
 
         void TxtS(Rect r, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleCenter, Font f = null, bool wrap = false)
         {
@@ -155,8 +168,9 @@ namespace BalloonSiege
         void Card(Rect r, Color c, float radius, float shadow = 8f)
         {
             if (c.a <= 0f) return;
-            if (shadow > 0f) Box(new Rect(r.x, r.y + shadow, r.width, r.height), new Color(0f, 0f, 0f, 0.28f * c.a), radius);
-            Box(r, c, radius);
+            if (shadow > 0f) Box(new Rect(r.x, r.y + shadow, r.width, r.height), new Color(0f, 0f, 0f, 0.32f * c.a), radius);
+            Box(r, new Color(c.r, c.g, c.b, Mathf.Max(c.a, Mathf.Min(1f, c.a * 1.15f))), radius);
+            Frame(r, new Color(1f, 1f, 1f, 0.08f * c.a), 2f, radius);
             if (th.style != Theme.Neon) GUI.DrawTexture(new Rect(r.x, r.y, r.width, r.height * 0.55f), gloss, ScaleMode.StretchToFill, true, 0f, new Color(1f, 1f, 1f, c.a), 0f, radius);
         }
 
@@ -245,7 +259,7 @@ namespace BalloonSiege
             else Note("Names can be changed on the phone.");
         }
 
-        void Dim(float a) => Box(new Rect(0, 0, VW, VH), A(th.bg, a), 0);
+        void Dim(float a) => Box(new Rect(0, 0, VW, VH), A(Color.Lerp(th.bg, Ink, 0.35f), Mathf.Min(0.92f, a < 0.5f ? a : a + 0.14f)), 0);
 
         float L0 => safeL + 50f;
         float R0 => VW - safeR - 50f;
@@ -278,20 +292,20 @@ namespace BalloonSiege
         void DrawTitle()
         {
             Dim(0.35f);
-            var hf = Head;
+            var hf = Logo;
             float lx = L0, lw = Mathf.Min(900f, VW * 0.5f - lx);
             float bob = Mathf.Sin(Time.time * 2f) * 6f;
             var oc = th.style == Theme.Neon ? A(th.accent, 0.35f) : th.outline;
             int s1 = Fit("BALLOON", hf, 150, lw);
             TxtO(new Rect(lx, safeTop + 120 + bob, lw, 170), "BALLOON", s1, th.balloons[3], oc, TextAnchor.MiddleLeft, hf);
             TxtO(new Rect(lx, safeTop + 280 - bob, lw, 170), "SIEGE", s1, th.balloons[2], oc, TextAnchor.MiddleLeft, hf);
-            Txt(new Rect(lx + 6, safeTop + 455, lw, 50), "Shoot · split · pop your way around the world", Fit("Shoot · split · pop your way around the world", Body, 34, lw), A(TitleCol, 0.9f), TextAnchor.MiddleLeft, Body);
+            Txt(new Rect(lx + 6, safeTop + 455, lw, 50), "Shoot · split · pop your way around the world", Fit("Shoot · split · pop your way around the world", Body, 36, lw), Color.white, TextAnchor.MiddleLeft, Body);
 
             GoldChip(R0, safeTop + 24f);
             float bw = Mathf.Min(620f, VW * 0.4f), bx = R0 - bw, by = safeTop + 120f;
             int st = Save.LastStage;
             if (Btn(new Rect(bx, by, bw, 118), "WORLD TOUR", 0, 50)) Wipe(() => StartSolo(st));
-            Txt(new Rect(bx, by + 120, bw, 40), "Stage " + st + " · " + Stages.Title(st) + " · " + DiffName(Save.Difficulty), 26, A(TitleCol, 0.85f));
+            Txt(new Rect(bx, by + 120, bw, 44), "Stage " + st + " · " + Stages.Title(st) + " · " + DiffName(Save.Difficulty), 30, Color.white);
             if (Btn(new Rect(bx, by + 170, bw, 100), "CO-OP ONLINE", 1, 40)) { Go(Scr.Online); onlineStep = 0; }
             float hw = (bw - 20f) * 0.5f, ry = by + 290f;
             if (Btn(new Rect(bx, ry, hw, 88), "STAGES", 1, 32)) { pickForRoom = false; Go(Scr.Map); }
@@ -303,7 +317,7 @@ namespace BalloonSiege
 
             var f = Festival.Current;
             if (f != Fest.None) EventCard(new Rect(lx, VH - safeBot - 300, Mathf.Min(lw, 760), 200), f);
-            Txt(new Rect(lx, VH - safeBot - 80, lw, 44), "Best " + Save.Best.ToString("N0") + "  ·  " + Save.TotalStars() + " / 150 stars", 28, A(TitleCol, 0.85f), TextAnchor.MiddleLeft);
+            Txt(new Rect(lx, VH - safeBot - 80, lw, 44), "Best " + Save.Best.ToString("N0") + "  ·  " + Save.TotalStars() + " / 150 stars", 30, Color.white, TextAnchor.MiddleLeft);
         }
 
         void EventCard(Rect r, Fest f)
@@ -318,7 +332,7 @@ namespace BalloonSiege
             TxtS(new Rect(r.x + 24, r.y + 12, r.width - 48, 64), head, Fit(head, hf, 42, r.width - 48), et.accent, TextAnchor.MiddleLeft, hf);
             bool owned = Save.EventThemeOwned(f);
             string line = owned ? "The " + et.name + " theme is yours for good." : "Score " + Festival.Goal.ToString("N0") + " points during the event to keep the " + et.name + " theme.";
-            Txt(new Rect(r.x + 24, r.y + 76, r.width - 48, 60), line, 24, tc, TextAnchor.UpperLeft, Body, true);
+            Txt(new Rect(r.x + 24, r.y + 74, r.width - 48, 70), line, 28, tc, TextAnchor.UpperLeft, Body, true);
             if (!owned)
             {
                 float k = Mathf.Clamp01(Festival.Points(f) / (float)Festival.Goal);
@@ -362,7 +376,7 @@ namespace BalloonSiege
                 var tc = Lum(Panel) > 0.55f ? th.text : Color.white;
                 int stars = 0; for (int k = 0; k < 5; k++) stars += Save.Stars(first + k);
                 Txt(new Rect(r.x + 30, r.y + 18, 420, 60), Stages.Places[pl], Fit(Stages.Places[pl], hf, 40, 420), open ? tc : A(tc, 0.5f), TextAnchor.MiddleLeft, hf);
-                Txt(new Rect(r.x + 30, r.y + 78, 420, 44), Stages.Countries[pl] + "  ·  " + stars + "/15 stars", 26, A(th.dim, open ? 1f : 0.6f), TextAnchor.MiddleLeft);
+                Txt(new Rect(r.x + 30, r.y + 78, 420, 44), Stages.Countries[pl] + "  ·  " + stars + "/15 stars", 28, A(Color.white, open ? 0.85f : 0.5f), TextAnchor.MiddleLeft);
                 float bx = r.x + 470f, bsz = Mathf.Min(150f, (w - 500f) / 5f - 16f);
                 for (int k = 0; k < 5; k++)
                 {
@@ -488,7 +502,8 @@ namespace BalloonSiege
                 else if (c.Owned) sub = "Tap to wear";
                 else if (c.award != null) sub = "Award: " + AwardName(c.award);
                 else sub = c.price.ToString("N0") + " gold";
-                Txt(new Rect(r.x + 16, r.y + 194, r.width - 32, 40), sub, Fit(sub, Body, 26, r.width - 32), on ? Main : A(tc, 0.75f), TextAnchor.MiddleCenter);
+                if (!on && !c.Owned && c.award == null) Price(new Rect(r.x + 16, r.y + 190, r.width - 32, 48), c.price, tc);
+                else Txt(new Rect(r.x + 16, r.y + 190, r.width - 32, 48), sub, Fit(sub, Head, 30, r.width - 32), on ? Main : tc, TextAnchor.MiddleCenter, Head);
                 if (y >= top - 20f && Clicked(r))
                 {
                     if (c.Owned) { Cos.Equip(c); Save.Flush(); }
@@ -519,6 +534,18 @@ namespace BalloonSiege
             4 => "At half health he splits in two",
             _ => "The emperor knows every trick",
         };
+
+        /// <summary>A price: a coin and the number, in the clear UI font.</summary>
+        void Price(Rect r, int price, Color tc)
+        {
+            string s = price.ToString("N0");
+            float w = TextW(s, Head, 34) + 50f;
+            float x = r.center.x - w * 0.5f, cy = r.center.y;
+            Tex(new Rect(x, cy - 19, 38, 38), circleTex, new Color(1f, 0.8f, 0.25f));
+            Tex(new Rect(x + 10, cy - 9, 18, 18), starTex, new Color(1f, 0.95f, 0.65f));
+            bool can = Save.Gold >= price;
+            Txt(new Rect(x + 48, r.y, w, r.height), s, 34, can ? tc : A(tc, 0.6f), TextAnchor.MiddleLeft, Head);
+        }
 
         static string AwardName(string id)
         {
@@ -789,7 +816,7 @@ namespace BalloonSiege
                 float a = Mathf.Clamp01(banner * 2f);
                 string t1 = s.boss ? "BOSS STAGE" : "STAGE " + s.stage;
                 string t2 = s.boss ? s.bossName.ToUpper() : Stages.Title(s.stage).ToUpper();
-                TxtO(new Rect(0, VH * 0.32f, VW, 140), t1, 110, A(Main, a), A(th.style == Theme.Neon ? Color.black : th.outline, a), TextAnchor.MiddleCenter, Head);
+                TxtO(new Rect(0, VH * 0.32f, VW, 140), t1, 110, A(Main, a), A(th.style == Theme.Neon ? Color.black : th.outline, a), TextAnchor.MiddleCenter, Logo);
                 TxtO(new Rect(0, VH * 0.32f + 140, VW, 80), t2, 54, A(Color.white, a), A(Ink, a), TextAnchor.MiddleCenter, Head);
                 if (banner > 0.9f) TxtO(new Rect(0, VH * 0.32f + 230, VW, 70), "READY?", 44, A(th.accent, a), A(Ink, a), TextAnchor.MiddleCenter, Head);
                 string hint = Hazard.Hint(s.hazard);

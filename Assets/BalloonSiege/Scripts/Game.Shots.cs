@@ -194,6 +194,12 @@ namespace BalloonSiege
             screen = Scr.Title;
             yield return Frames(60);
             yield return Capture(dir, "festtitle.jpg");
+            screen = Scr.Shop; shopKind = 0; scroll = 0f;
+            yield return Frames(20);
+            yield return Capture(dir, "festshop.jpg");
+            screen = Scr.Map; scroll = 0f;
+            yield return Frames(20);
+            yield return Capture(dir, "festmap.jpg");
             Festival.Force = null;
 
             Debug.Log("[BalloonSiege] Screenshots done");

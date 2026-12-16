@@ -160,10 +160,14 @@ namespace BalloonSiege
                 Tex(br, circleTex, u.On ? Main : A(th.dim, 0.5f));
                 string sym = u.bit switch { Upgrade.HeadStart => "2x", Upgrade.LongPower => "+50%", Upgrade.Lucky => "?", Upgrade.ShieldStart => "S", _ => "+1" };
                 Txt(br, sym, Fit(sym, Head, 40, 80), TextOn(u.On ? Main : th.dim), TextAnchor.MiddleCenter, Head);
-                Txt(new Rect(r.x + 136, r.y + 24, r.width - 156, 50), u.name, Fit(u.name, Head, 34, r.width - 156), tc, TextAnchor.MiddleLeft, Head);
-                Txt(new Rect(r.x + 136, r.y + 72, r.width - 156, 80), u.desc, 24, A(tc, 0.85f), TextAnchor.UpperLeft, Body, true);
-                string sub = !u.Owned ? u.price.ToString("N0") + " gold" : u.On ? "ON  ·  tap to switch off" : "OFF  ·  tap to switch on";
-                Txt(new Rect(r.x + 16, r.y + 180, r.width - 32, 50), sub, Fit(sub, Body, 28, r.width - 32), u.On ? Main : A(tc, 0.75f), TextAnchor.MiddleCenter, Head);
+                Txt(new Rect(r.x + 136, r.y + 22, r.width - 156, 52), u.name, Fit(u.name, Head, 38, r.width - 156), tc, TextAnchor.MiddleLeft, Head);
+                Txt(new Rect(r.x + 136, r.y + 74, r.width - 156, 100), u.desc, 29, tc, TextAnchor.UpperLeft, Body, true);
+                if (!u.Owned) Price(new Rect(r.x + 16, r.y + 182, r.width - 32, 52), u.price, tc);
+                else
+                {
+                    string sub = u.On ? "ON  ·  tap to switch off" : "OFF  ·  tap to switch on";
+                    Txt(new Rect(r.x + 16, r.y + 182, r.width - 32, 52), sub, Fit(sub, Head, 30, r.width - 32), u.On ? Main : A(tc, 0.75f), TextAnchor.MiddleCenter, Head);
+                }
                 if (y >= top - 20f && Clicked(r))
                 {
                     if (u.Owned) { Save.SetUpOn(u.id, !Save.UpOn(u.id)); Save.Flush(); SendLook(); }
