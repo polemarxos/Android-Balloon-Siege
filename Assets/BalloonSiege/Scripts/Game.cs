@@ -664,7 +664,6 @@ namespace BalloonSiege
                     Burst(pos, c, 10 + size * 5, EffectStyle(e.o));
                     Flash(pos, c, Sim.Radius[size] * 1.6f);
                     if (size >= 2) { Shake(0.08f); hitStop = 0.045f; }
-                    Flash(pos, Color.white, Sim.Radius[size] * 2.4f);
                     if (sim.balloons.Count == 0 && !sim.boss) { slowmo = 0.9f; Shake(0.15f); }
                     if (mine)
                     {

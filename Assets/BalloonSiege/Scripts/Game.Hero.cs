@@ -10,7 +10,7 @@ namespace BalloonSiege
     public partial class Game
     {
         static readonly string[] HeroModels = { "character-male-e", "character-female-b" };
-        const float HeroHeight = 1.32f;
+        const float HeroHeight = 1.45f;
 
         class HeroAnim
         {
