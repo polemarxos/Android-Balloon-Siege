@@ -3,11 +3,38 @@ using UnityEngine;
 
 namespace BalloonSiege
 {
+    /// <summary>Shop upgrades: bought once with gold, can be switched off again.</summary>
+    public class Upg
+    {
+        public string id, name, desc;
+        public int price, bit;
+
+        public static readonly Upg[] All =
+        {
+            new Upg { id = "up_head", name = "Head Start", desc = "Start every stage with the Double wire", price = 600, bit = Upgrade.HeadStart },
+            new Upg { id = "up_long", name = "Long Power", desc = "Power-ups last 50% longer", price = 500, bit = Upgrade.LongPower },
+            new Upg { id = "up_lucky", name = "Lucky Pops", desc = "30% more power-ups drop", price = 700, bit = Upgrade.Lucky },
+            new Upg { id = "up_shield", name = "Shield Start", desc = "Start every stage with a shield", price = 900, bit = Upgrade.ShieldStart },
+            new Upg { id = "up_second", name = "Second Chance", desc = "Once per stage, a hit doesn't count", price = 1200, bit = Upgrade.SecondChance },
+        };
+
+        public bool Owned => Save.Owns(id);
+        public bool On => Owned && Save.UpOn(id);
+
+        /// <summary>The upgrades in use (bits).</summary>
+        public static int Bits()
+        {
+            int b = 0;
+            foreach (var u in All) if (u.On) b |= u.bit;
+            return b;
+        }
+    }
+
     /// <summary>Things to buy with gold: outfits, harpoon wires and pop effects.</summary>
     public class Cos
     {
         public const int Outfit = 0, WireKind = 1, Effect = 2;
-        public static readonly string[] KindNames = { "OUTFITS", "WIRES", "POPS" };
+        public static readonly string[] KindNames = { "UPGRADES", "WIRES", "POPS" };
 
         public string id, name;
         public int kind, price;

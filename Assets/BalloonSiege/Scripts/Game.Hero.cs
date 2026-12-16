@@ -19,13 +19,17 @@ namespace BalloonSiege
             public bool loop = true;
             public Matrix4x4[] pose, from;
             public float yaw = 180f, lastX, armR, armL, shootT, cheer;
-            public bool init;
+            public float hit, pick, hi5, land, dustT, headYaw, headPitch, lastY;
+            public bool init, air;
         }
 
         readonly HeroAnim[] heroes = { new HeroAnim(), new HeroAnim() };
 
         /// <summary>The hero shoots: raise the arm with the harpoon gun for a moment.</summary>
         void HeroShot(int who) { if (who >= 0 && who < 2) heroes[who].shootT = 0.35f; }
+        void HeroHit(int who) { if (who >= 0 && who < 2) heroes[who].hit = 0.7f; }
+        void HeroPick(int who) { if (who >= 0 && who < 2) heroes[who].pick = 0.5f; }
+        void HeroHighFive(int a, int b) { if (a >= 0 && a < 2) heroes[a].hi5 = 0.9f; if (b >= 0 && b < 2) heroes[b].hi5 = 0.9f; }
 
         void Play(HeroAnim h, string clip, bool loop, float speed = 1f)
         {
@@ -58,12 +62,39 @@ namespace BalloonSiege
             float vx = (x - h.lastX) / Mathf.Max(dt, 1e-4f);
             h.lastX = x;
             bool moving = Mathf.Abs(vx) > 0.6f;
+            if (h.hit > 0f) h.hit -= dt;
+            if (h.pick > 0f) h.pick -= dt;
+            if (h.hi5 > 0f) h.hi5 -= dt;
+            if (h.land > 0f) h.land -= dt;
+
+            // landing: a squash and a puff of dust
+            bool grounded = !p.onLadder && Mathf.Abs(p.vy) < 0.01f;
+            if (grounded && h.air && !p.Down) { h.land = 0.22f; Dust(new Vector2(x, y), 5); }
+            h.air = !grounded && !p.onLadder && (p.y > 0.05f || p.vy != 0f) && Mathf.Abs(p.y - h.lastY) > 0.0001f;
+            h.lastY = p.y;
+            // running dust on the ground
+            if (moving && grounded && !p.Down && screen == Scr.Play)
+            {
+                h.dustT -= dt;
+                if (h.dustT <= 0f) { h.dustT = 0.13f; Dust(new Vector2(x - Mathf.Sign(vx) * 0.25f, y), 1); }
+            }
 
             // pick the animation
             float targetYaw;
+            bool nervous = screen == Scr.Play && s.timeLeft <= 10f && s.timeLeft > 0f && !s.cleared && s.freezeT <= 0f;
             if (p.Down || p.dyingT > 0f) { Play(h, "die", false); targetYaw = 180f; }
-            else if (s.cleared) { Play(h, "emote-yes", true); targetYaw = 180f; }
+            else if (s.cleared)
+            {
+                // a few different ways to celebrate
+                int v = (s.stage + i) % 3;
+                if (v == 0) { Play(h, "emote-yes", true); targetYaw = 180f; }
+                else if (v == 1) { Play(h, "jump", true, 1.3f); targetYaw = 180f + Mathf.Sin(T * 3f) * 20f; }
+                else { Play(h, "interact-right", true, 1.4f); targetYaw = 160f; }
+            }
             else if (s.over) { Play(h, "emote-no", true); targetYaw = 180f; }
+            else if (h.hi5 > 0f) { Play(h, i == 0 ? "interact-right" : "interact-left", false, 1.5f); targetYaw = s.pl[1 - i].x > x ? 110f : 250f; }
+            else if (h.pick > 0f && !p.onLadder) { Play(h, "pick-up", false, 1.6f); targetYaw = 180f; }
+            else if (!p.onLadder && p.vy > 0.5f) { Play(h, "jump", false); targetYaw = 180f - Mathf.Sign(vx + 0.001f) * 40f; }
             else if (p.onLadder)
             {
                 Play(h, "walk", true, Mathf.Abs(p.moveY) > 0 || i != me ? 1.2f : 0f);
@@ -71,8 +102,11 @@ namespace BalloonSiege
             }
             else if (p.vy < -0.5f && p.y > 0.05f) { Play(h, "fall", true); targetYaw = 180f - Mathf.Sign(vx + 0.001f) * 55f; }
             else if (moving) { Play(h, "sprint", true, Mathf.Clamp(Mathf.Abs(vx) / 5.2f, 0.5f, 1.3f)); targetYaw = vx > 0 ? 112f : 248f; }
+            else if (nervous) { Play(h, "idle", true, 2.2f); targetYaw = 180f - p.face * 25f + Mathf.Sin(T * 9f) * 8f; }
             else { Play(h, "idle", true); targetYaw = 180f - p.face * 25f; }
-            h.yaw = Mathf.MoveTowardsAngle(h.yaw, targetYaw, dt * 720f);
+            // hit: spin around once
+            if (h.hit > 0f) targetYaw = h.yaw + 720f * dt / 0.7f;
+            h.yaw = h.hit > 0f ? targetYaw : Mathf.MoveTowardsAngle(h.yaw, targetYaw, dt * 720f);
 
             h.t += dt * h.speed;
             model.Sample(h.clip, h.t, h.loop, h.pose);
@@ -94,14 +128,44 @@ namespace BalloonSiege
             if (ar >= 0 && h.armR > 0.5f) RaiseArm(model, h.pose, ar, h.armR);
             if (al >= 0 && h.armL > 0.5f) RaiseArm(model, h.pose, al, -h.armL);
 
+            // the head follows the nearest balloon a little
+            int hb = model.Bone("head");
+            if (hb >= 0 && !p.Down && !s.cleared && !p.onLadder)
+            {
+                Balloon nb = null; float bd = 1e9f;
+                foreach (var b in s.balloons) { float dd = (b.p - new Vector2(x, y + 1f)).sqrMagnitude; if (dd < bd) { bd = dd; nb = b; } }
+                float wy = 0f, wp = 0f;
+                if (nb != null)
+                {
+                    var dv = nb.p - new Vector2(x, y + 1.2f);
+                    wp = Mathf.Clamp(Mathf.Atan2(dv.y, Mathf.Abs(dv.x) + 1.5f) * Mathf.Rad2Deg * 0.5f, -10f, 22f);
+                    float side = Mathf.Sign(dv.x) * Mathf.Clamp01(Mathf.Abs(dv.x) / 4f);
+                    wy = -side * 28f * (Mathf.Abs(Mathf.DeltaAngle(h.yaw, 180f)) < 60f ? 1f : 0.3f);
+                }
+                h.headYaw = Mathf.Lerp(h.headYaw, wy, dt * 6f);
+                h.headPitch = Mathf.Lerp(h.headPitch, wp, dt * 6f);
+                var pv = h.pose[hb].MultiplyPoint3x4(model.pivots[hb]);
+                h.pose[hb] = Matrix4x4.Translate(pv) * Matrix4x4.Rotate(Quaternion.Euler(-h.headPitch, h.headYaw, 0f)) * Matrix4x4.Translate(-pv) * h.pose[hb];
+            }
+
             float sc = HeroHeight / Mathf.Max(0.1f, model.Height);
             float bob = 0f;
             if (p.Down) bob = 0.35f + Mathf.Sin(T * 3f) * 0.06f;
-            var root = Matrix4x4.TRS(V3(x, y + bob, 0f), E(0, h.yaw, 0), V3(sc, sc, sc));
+            if (h.hit > 0f) bob += Mathf.Sin((0.7f - h.hit) / 0.7f * Mathf.PI) * 0.5f;
+            var scale = V3(sc, sc, sc);
+            if (h.land > 0f) { float k = Mathf.Sin(h.land / 0.22f * Mathf.PI); scale = V3(sc * (1f + 0.1f * k), sc * (1f - 0.14f * k), sc * (1f + 0.1f * k)); }
+            var root = Matrix4x4.TRS(V3(x, y + bob, 0f), E(0, h.yaw, 0), scale);
             bool blink = p.inv > 0f && !p.Down && Mathf.Repeat(T * 12f, 1f) < 0.3f;
             var tint = blink ? new Color(1.6f, 1.6f, 1.6f) : Color.white;
-            var mat = Neon ? new Mat(0.4f, 0.4f, 1.8f, 0f, 0.35f, 1f) : new Mat(0.25f, 0.25f, 0.3f, 0.25f);
+            // a soft rim light so the hero always stands out from the scenery
+            var mat = Neon ? new Mat(0.4f, 0.4f, 1.8f, 0f, 0.35f, 1f) : new Mat(0.25f, 0.25f, 0.6f, 0.25f, 0f, 0.15f);
             model.AddTo(dyn, root, h.pose, tint, mat);
+            if (screen == Scr.Play && !p.onLadder) HeroRing(i, x, y, p, s);
+            if (nervous && !p.Down && Mathf.Repeat(T * 1.2f + i, 1f) < 0.6f)
+            {
+                float k = Mathf.Repeat(T * 1.2f + i, 1f) / 0.6f;
+                dyn.Add(Bead, M(V3(x + 0.32f, y + HeroHeight * 0.9f - k * 0.3f, -0.25f), V3(0.05f, 0.08f, 0.04f)), new Color(0.6f, 0.85f, 1f), MatGlow(0.3f));
+            }
 
             // the harpoon gun in the raised hand
             if (ar >= 0 && h.armR > 60f)
@@ -128,6 +192,25 @@ namespace BalloonSiege
             }
             if (s.players > 1 && screen == Scr.Play && !p.Down)
                 dyn.Add(Prims.Cone, M(V3(x, y + HeroHeight + 0.35f + Mathf.Sin(T * 4f) * 0.05f, 0f), E(180f, T * 120f, 0), V3(0.12f, 0.1f, 0.12f)), i == me ? th.accent : Color.white, MatGlow(0.6f));
+        }
+
+        /// <summary>A soft ring on the floor under the hero (each player's own colour) with a contact shadow.</summary>
+        void HeroRing(int i, float x, float y, Player p, Sim s)
+        {
+            float ground = 0f;
+            foreach (var b in s.blocks)
+                if (b.Alive && Mathf.Abs(x - b.c.x) < b.h.x + 0.1f && b.Top <= y + 0.05f && b.Top > ground) ground = b.Top;
+            float h = Mathf.Max(0f, y - ground);
+            float k = Mathf.Clamp01(1f - h / 4f);
+            var c = s.players > 1 ? PlayerColour(i) : th.accent;
+            dynGlass.Add(Prims.Cyl, M(V3(x, ground + 0.025f, 0f), V3(0.62f * k + 0.2f, 0.004f, 0.42f * k + 0.15f)), new Color(0f, 0f, 0f, 0.3f * k), new Mat(0f, 0f, 0f, 0f));
+            if (Save.Quality == 0) return;
+            float pulse = 1f + Mathf.Sin(T * 4f) * 0.05f;
+            for (int q = 0; q < 20; q++)
+            {
+                float a = q / 20f * Mathf.PI * 2f;
+                dyn.Add(Prims.Cube, M(V3(x + Mathf.Cos(a) * 0.62f * pulse, ground + 0.03f, Mathf.Sin(a) * 0.42f * pulse), E(0, -a * Mathf.Rad2Deg, 0), V3(0.025f, 0.006f, 0.1f)), A(c, 1f), MatGlow(0.9f * k));
+            }
         }
 
         /// <summary>Turns an arm up around its shoulder (in the posed model's space).</summary>
@@ -173,7 +256,7 @@ namespace BalloonSiege
             return th.shape != Theme.BPumpkin && th.shape != Theme.BLantern;
         }
 
-        void BalloonFace(Balloon b, Vector3 pos, Sim s, float sx, float sy)
+        void BalloonFace(Balloon b, Vector3 pos, Sim s, float sx, float sy, float fear = 0f)
         {
             float r = b.R;
             if (r < 0.3f) return;
@@ -187,7 +270,7 @@ namespace BalloonSiege
             }
             int id = Mathf.Abs((int)(b.p.x * 13.7f + b.size * 7f + b.kind * 3f));
             bool blink = Mathf.Repeat(T + id * 0.37f, 3.7f) < 0.12f;
-            bool scared = b.v.y < -3f && best < 9f;
+            bool scared = (b.v.y < -3f && best < 9f) || fear > 0.6f;
             bool angry = b.kind == Kind.Bomb;
             float z = -r * 0.86f;
             var ink = Neon ? Color.white : new Color(0.13f, 0.1f, 0.16f);
@@ -195,7 +278,7 @@ namespace BalloonSiege
             for (int k = -1; k <= 1; k += 2)
             {
                 var e = pos + V3(k * r * 0.3f * sx, r * 0.16f * sy, z);
-                float ew = r * 0.17f, eh = blink ? r * 0.02f : r * (scared ? 0.22f : 0.19f);
+                float ew = r * 0.17f, eh = blink ? r * 0.02f : fear > 0.8f ? r * 0.07f : r * (scared ? 0.22f : 0.19f);
                 dyn.Add(Bead, M(e, V3(ew, eh, r * 0.08f)), Color.white, eyeM);
                 if (!blink)
                 {
@@ -267,7 +350,14 @@ namespace BalloonSiege
             float sc = height / Mathf.Max(0.05f, m.Height);
             var root = Matrix4x4.TRS(at - V3(0, m.min.y * sc, 0), E(0, yaw, 0), V3(sc, sc, sc));
             var tint = th.night && !Neon ? new Color(0.92f, 0.95f, 1.05f) : Color.white;
-            m.AddTo(scene, root, null, tint, new Mat(0.2f, 0.15f, 0.12f, 0.2f));
+            var mat = new Mat(0.2f, 0.15f, 0.12f, 0.2f);
+            if (Sways(name) && Save.Quality > 0)
+            {
+                // plants sway in the wind: still at the foot, most at the top
+                scene.swayY = new Vector2(m.min.y + m.Height * 0.15f, m.max.y);
+                mat = mat.Special(Mathf.Clamp(0.35f + height * 0.08f, 0.35f, 0.8f));
+            }
+            m.AddTo(scene, root, null, tint, mat);
         }
 
         void Props(int place)

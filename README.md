@@ -14,6 +14,11 @@ A Pang-style arcade game for Android (landscape) in Unity 6. Your harpoon shoots
 - **Themes**: Pixel World Tour, Neon Arcade, Candy Toon, plus 6 seasonal event themes (Christmas ornaments, Easter eggs, Valentine's hearts, Halloween pumpkins, Chinese New Year lanterns, Summer beach balls) on the same dates as the other games. While an event is on, its theme is open to everyone; scoring 20,000 points during the event keeps it for good.
 - **Gold, shop and awards**: gold from cleared stages, points (10 per 1,000), gold balloons and coins. The shop sells outfits, harpoon wires and pop effects. 23 awards pay gold, and some unlock special items (Golden Hero outfit, Gold chain wire, Fireworks pops).
 
+## 0.4.0
+- Place tricks (`Hazard` in `Sim.cs`, built in `Stages.cs`), boss tricks (`StepBosses`), Triple/Laser/Magnet and weapon combos, shop upgrades (`Upg` in `Shop.cs`), difficulty, scoring bonuses.
+- Graphics: `PostFX.cs` + `Resources/PostFX.shader` (bloom, grade, vignette), `SiegeLight.cginc` (sky reflections, backlight, swaying plants, water, surface detail), `Game.Visuals.cs` (quality, time of day, landmarks, weather), `Game.UIAnim.cs` (icons, transitions).
+- Audio in `Resources/Audio` (see `CREDITS.txt`); music streams (`Editor/AudioImport.cs`).
+
 ## Art (0.3.0)
 Characters and scenery are free CC0 models by Kenney (kenney.nl): Mini Characters (hero `character-male-e`, co-op mate `character-female-b`, 16 animations), Nature Kit, Holiday Kit, Graveyard Kit and Food Kit. `tools/bake_models.py` turns the glTF files into small `.bytes` files in `Resources/Models` (triangles with a colour per vertex; characters as one part per bone plus their animations sampled at 30 fps). The game draws them with its own lit shader in its batched meshes (`Scripts/Model3D.cs`, `Scripts/Game.Hero.cs`).
 

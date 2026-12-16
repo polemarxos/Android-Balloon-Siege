@@ -90,13 +90,27 @@ namespace BalloonSiege
                 if (i < 3) File.Copy(Path.Combine(dir, name), Path.Combine(dir, (i + 2) + ".jpg"), true);
             }
 
-            // every place once, by day and at night
+            // every place once (their tricks, landmarks and the time of day)
             for (int p = 0; p < Stages.Places.Length; p++)
-                yield return Play(dir, "place" + p + ".jpg", p % 2, p * 5 + 3, 90);
+                yield return Play(dir, "place" + p + ".jpg", 0, p * 5 + 1 + p % 4, 80);
 
-            // a boss stage
-            yield return Play(dir, "boss.jpg", 0, 10, 120);
-            yield return Play(dir, "boss_neon.jpg", 1, 30, 120);
+            // the five bosses
+            for (int b = 1; b <= 5; b++) yield return Play(dir, "boss" + b + ".jpg", b == 3 ? 1 : 0, b * 10, b == 1 ? 100 : 130);
+            File.Copy(Path.Combine(dir, "boss1.jpg"), Path.Combine(dir, "boss.jpg"), true);
+
+            // weapons: a laser with a triple wire combo
+            yield return Play(dir, "weapons_pre.jpg", 0, 14, 20);
+            sim.pl[0].weapon = Weapon.Laser; sim.pl[0].weapon2 = Weapon.Triple; sim.pl[0].comboT = 8f; sim.pl[0].magnetT = 6f; sim.pl[0].second = true;
+            yield return Frames(24);
+            yield return Capture(dir, "weapons.jpg");
+            File.Delete(Path.Combine(dir, "weapons_pre.jpg"));
+
+            // the last ten seconds
+            yield return Play(dir, "hurry_pre.jpg", 0, 16, 30);
+            sim.timeLeft = 8.4f;
+            yield return Frames(20);
+            yield return Capture(dir, "hurry.jpg");
+            File.Delete(Path.Combine(dir, "hurry_pre.jpg"));
 
             // co-op: two players, one of them knocked down waiting for help
             net.partner = "Maria";
@@ -106,14 +120,15 @@ namespace BalloonSiege
             yield return Capture(dir, "coop_down.jpg");
             net.partner = "";
 
-            // cosmetics: astronaut outfit, rainbow wire, fireworks
-            foreach (var id in new[] { "of_astro", "wi_rainbow", "fx_fireworks" }) { Save.Own(id); Cos.Equip(Cos.Find(id)); }
+            // cosmetics: rainbow wire, fireworks
+            foreach (var id in new[] { "wi_rainbow", "fx_fireworks" }) { Save.Own(id); Cos.Equip(Cos.Find(id)); }
             yield return Play(dir, "cosmetics.jpg", 1, 19, 140);
-            foreach (var id in new[] { "of_red", "wi_theme", "fx_pieces" }) Cos.Equip(Cos.Find(id));
+            foreach (var id in new[] { "wi_theme", "fx_pieces" }) Cos.Equip(Cos.Find(id));
 
             Save.Theme = 0; th = Theme.Current;
             screen = Scr.Map; scroll = 0f; pickForRoom = false;
-            yield return Frames(20);
+            mapWalkFrom = 6; mapWalkT = 0f; Save.LastStage = 7;
+            yield return Frames(26);
             yield return Capture(dir, "5.jpg");
 
             screen = Scr.Themes; scroll = 0f;
@@ -123,6 +138,13 @@ namespace BalloonSiege
             screen = Scr.Shop; shopKind = 1; scroll = 0f;
             yield return Frames(20);
             yield return Capture(dir, "7.jpg");
+            Save.Own("up_head"); Save.Own("up_lucky"); Save.SetUpOn("up_lucky", false);
+            shopKind = 0;
+            yield return Frames(20);
+            yield return Capture(dir, "upgrades.jpg");
+            screen = Scr.Settings;
+            yield return Frames(20);
+            yield return Capture(dir, "settings.jpg");
 
             screen = Scr.Awards; scroll = 0f;
             yield return Frames(20);
@@ -147,6 +169,14 @@ namespace BalloonSiege
             yield return Capture(dir, "intro.jpg");
             yield return Frames(22);
             yield return Capture(dir, "intro2.jpg");
+
+            // the balloon wipe between stages
+            screen = Scr.Title;
+            yield return Frames(4);
+            shots = false; Wipe(() => StartSolo(5)); shots = true;
+            yield return Frames(7);
+            yield return Capture(dir, "wipe.jpg");
+            yield return Frames(14);
 
             // stage clear: the hero cheers, then the panel counts up
             StartSolo(4); banner = 0f;

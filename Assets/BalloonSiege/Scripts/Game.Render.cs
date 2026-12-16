@@ -23,7 +23,7 @@ namespace BalloonSiege
         Batch dyn, dynHull, dynGlass, mirror, tmp, tmpHull, tmpGlass;
         string sceneKey = "", lightKey = "";
         readonly Dictionary<string, Model> models = new Dictionary<string, Model>();
-        Model cloudModel; string cloudKey = "";
+        readonly Model[] clouds = new Model[3]; string cloudKey = "";
         Camera clearCam;
 
         class Model { public Mesh solid, hull, glass, mirror; }
@@ -69,6 +69,7 @@ namespace BalloonSiege
             var cg = new GameObject("Clear");
             clearCam = cg.AddComponent<Camera>();
             clearCam.depth = -10f; clearCam.cullingMask = 0; clearCam.clearFlags = CameraClearFlags.SolidColor;
+            ApplyQuality();
         }
 
         // ------------------------------------------------------------------ materials per look
@@ -89,7 +90,7 @@ namespace BalloonSiege
         // ------------------------------------------------------------------ light, haze, sky
         void ApplyLighting(int place)
         {
-            string key = th.id + "|" + place;
+            string key = th.id + "|" + place + "|" + TimeOfDay;
             if (key == lightKey) return;
             lightKey = key;
             bool night = th.night;
@@ -109,6 +110,7 @@ namespace BalloonSiege
                 sun.shadowStrength = 0.6f;
                 RenderSettings.ambientLight = Color.Lerp(th.skyBot, Color.white, 0.25f) * 0.55f;
             }
+            else if (DayLook) DaySun(place);
             else
             {
                 float k = (place % 5) / 4f;
@@ -116,8 +118,9 @@ namespace BalloonSiege
                 sun.color = Color.Lerp(new Color(1f, 0.97f, 0.9f), new Color(1f, 0.82f, 0.62f), k * (th.fest == Fest.None ? 1f : 0.3f));
                 sun.intensity = Px ? 0.9f : 0.78f;
                 sun.shadowStrength = Px ? 0.55f : 0.5f;
-                RenderSettings.ambientLight = Color.Lerp(th.Sky(true, place), Color.white, 0.3f) * (Px ? 0.5f : 0.4f);
+                RenderSettings.ambientLight = Color.Lerp(SkyC(true, place), Color.white, 0.3f) * (Px ? 0.5f : 0.4f);
             }
+            GradeFor(place);
             var sh = new UnityEngine.Rendering.SphericalHarmonicsL2();
             sh.AddAmbientLight(RenderSettings.ambientLight);
             RenderSettings.ambientProbe = sh;
@@ -125,8 +128,8 @@ namespace BalloonSiege
 
         void SetFog(int place)
         {
-            var fc = th.Sky(false, place);
-            if (!th.night && !Neon) fc = Color.Lerp(fc, th.Sky(true, place), 0.35f);
+            var fc = SkyC(false, place);
+            if (!th.night && !Neon) fc = Color.Lerp(fc, SkyC(true, place), 0.35f);
             Shader.SetGlobalColor("_SiegeFog", new Color(fc.r, fc.g, fc.b, Neon ? 0.85f : th.night ? 0.7f : 0.5f));
             Shader.SetGlobalVector("_SiegeFogRange", new Vector4(camDist + 6f, camDist + 80f, 0f, 0f));
         }
@@ -139,7 +142,7 @@ namespace BalloonSiege
             float hh = d * Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad) * 1.4f + 20f, hw = hh * 3f;
             back.z = zf;
             var cy = cam.transform.position.y;
-            back.Grad(V(0, cy), V(hw, hh), th.Sky(true, place), th.Sky(false, place));
+            back.Grad(V(0, cy), V(hw, hh), SkyC(true, place), SkyC(false, place));
             float sy = cy + hh * 0.25f;
             if (th.night)
             {
@@ -159,12 +162,21 @@ namespace BalloonSiege
             else
             {
                 var sp = V((place % 2 == 0 ? -1f : 1f) * hw * 0.22f, sy);
+                if (TimeOfDay == 4 || TimeOfDay == 0) sp.y = cy - hh * 0.05f;
                 back.Soft(sp, V(40f, 40f), A(th.sun, th.night ? 0.25f : 0.45f));
+                if (!th.night && Save.Quality > 0)
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i * 51f + T * 2f;
+                        float len = 60f + (i % 3) * 25f;
+                        var dir = new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad));
+                        back.Shape(sp + dir * len * 0.5f, V(len * 0.5f, 3.5f + (i % 2) * 2f), A(th.sun, 0.05f + 0.025f * Mathf.Sin(T * 0.7f + i)), Draw.SSoft, 0f, rot: a);
+                    }
                 if (Px) { back.Rect(sp, V(9f, 9f), th.sun); back.Rect(sp + V(-3f, 3f), V(3f, 3f), Color.Lerp(th.sun, Color.white, 0.6f)); }
                 else
                 {
                     back.Circle(sp, 10f, th.sun);
-                    if (th.night) back.Circle(sp + V(4f, 2.5f), 8.5f, th.Sky(true, place));
+                    if (th.night) back.Circle(sp + V(4f, 2.5f), 8.5f, SkyC(true, place));
                 }
             }
             back.Submit(cam);
@@ -174,7 +186,12 @@ namespace BalloonSiege
         void RenderWorld(Sim s)
         {
             int place = Stages.Place(s.stage);
-            cam.backgroundColor = th.Sky(false, place);
+            curStage = s.stage;
+            Tension(s);
+            Shader.SetGlobalVector("_SiegeWind", new Vector4(s.gustT > 0f ? s.gustDir * 0.8f : s.wind, 0f, 0f, 0f));
+            Shader.SetGlobalColor("_SiegeSkyTop", SkyC(true, place));
+            Shader.SetGlobalColor("_SiegeSkyBot", Color.Lerp(SkyC(false, place), th.groundTop, 0.35f));
+            cam.backgroundColor = SkyC(false, place);
             if (clearCam != null) clearCam.backgroundColor = th.bg;
             ApplyLighting(place);
             SetFog(place);
@@ -187,13 +204,17 @@ namespace BalloonSiege
 
             dyn.Clear(); dynHull.Clear(); dynGlass.Clear();
             draw.Clear();
-            foreach (var b in s.balloons) DrawBalloon(b, s);
+            foreach (var b in s.balloons) { DrawBalloon(b, s); if (!Neon) BalloonShadow(b); }
+            MovingBlocks(s);
+            HazardDynamic(s);
+            Birds(place);
             for (int i = 0; i < 2; i++) if (s.pl[i].active) DrawHero(i, s.pl[i], s);
             foreach (var sh in s.shots) DrawShot(sh);
             foreach (var d in s.drops) DrawDrop(d);
             foreach (var bl in s.blocks) if (bl.Alive && bl.flash > 0f) dynGlass.AddRounded(M(V3(bl.c.x, bl.c.y, 0f), Vector3.one), V3(bl.h.x + 0.03f, bl.h.y + 0.03f, 0.63f), 0.1f, new Color(1, 1, 1, 0.5f), MatGlow(1f));
             DrawParticles();
             Deco();
+            Weather(place);
             if (s.freezeT > 0f) { draw.z = -2f; draw.Rect(V(0, 4.8f), V(14f, 8f), new Color(0.6f, 0.85f, 1f, 0.1f + 0.04f * Mathf.Sin(T * 6f))); }
 
             Graphics.DrawMesh(dyn.Build(), Matrix4x4.identity, litMat, 0, cam, 0, null, true, true);
@@ -300,9 +321,42 @@ namespace BalloonSiege
                 float w = Mathf.Sin(b.age * 5.3f + b.p.x * 1.7f) * 0.035f;
                 sx *= 1f + w; sy *= 1f - w;
             }
-            var m = b.kind == Kind.Boss ? BossModel(b.hitFlash > 0f) : BalloonModel(b.size, b.kind);
+            // new balloons (a split, a stage start) pop into shape with a little overshoot
+            if (b.age < 0.35f && b.kind != Kind.Boss)
+            {
+                float k = b.age / 0.35f;
+                float e = 1f + Mathf.Sin(k * Mathf.PI * 2.2f) * (1f - k) * 0.35f;
+                float grow = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(k * 2.2f));
+                sx *= grow * e; sy *= grow * (2f - e);
+            }
+            // reactions: flinch from a harpoon passing close, ice shivers
+            float fear = 0f;
+            foreach (var sh in s.shots)
+            {
+                if (sh.dead) continue;
+                float dx = Mathf.Abs(sh.x - b.p.x) - r;
+                if (dx < 0.6f && sh.tip > b.p.y - r - 1.5f && sh.y0 < b.p.y + r) fear = Mathf.Max(fear, 1f - Mathf.Max(0f, dx) / 0.6f);
+            }
+            if (fear > 0f && b.kind != Kind.Boss) { pos.x += Mathf.Sin(T * 40f) * 0.025f * fear; sx *= 1f - 0.06f * fear; sy *= 1f + 0.04f * fear; }
+            if (b.kind == Kind.Ice) pos.x += Mathf.Sin(T * 55f + b.p.y * 9f) * 0.015f;
+            // time up: the balloons float away
+            if (s.restartT > 0f && s.timeLeft <= 0.05f) pos.y += Mathf.Pow(1.6f - s.restartT, 2f) * 4f;
+            Model m;
+            if (b.kind == Kind.Boss)
+            {
+                m = BossModel(b.bossType, b.hitFlash > 0f, b.puff > 0.05f);
+                float bs = b.br / Sim.BossR * (1f + 0.14f * b.puff * b.puff + Mathf.Sin(T * 30f) * 0.015f * b.puff);
+                sx *= bs; sy *= bs;
+            }
+            else m = BalloonModel(b.size, b.kind);
             DrawModel(m, pos, rot, V3(sx, sy, sx));
-            if (HasFace(b)) BalloonFace(b, pos, s, sx, sy);
+            if (HasFace(b)) BalloonFace(b, pos, s, sx, sy, fear);
+            // a sweat drop when the wire is very close
+            if (fear > 0.5f && HasFace(b) && r > 0.4f)
+            {
+                float k = Mathf.Repeat(T * 1.5f + b.p.x, 1f);
+                dyn.Add(Bead, M(pos + V3(r * 0.75f * sx, r * (0.5f - k * 0.5f), -r * 0.4f), V3(0.06f, 0.09f, 0.04f)), new Color(0.6f, 0.85f, 1f), MatGlow(0.3f));
+            }
 
             if (Neon) { draw.z = r * 0.8f; draw.Soft(b.p, V(r * 2.4f, r * 2.4f), A(th.Balloon(b.size, b.kind), 0.45f)); }
             if (frozen && b.kind != Kind.Ice) dynGlass.Add(Ball, M(pos, V3(r * 1.06f, r * 1.06f, r * 1.06f)), new Color(0.75f, 0.92f, 1f, 0.3f), MatGlass);
@@ -427,15 +481,17 @@ namespace BalloonSiege
             });
         }
 
-        Model BossModel(bool hurt)
+        Model BossModel(int type, bool hurt, bool puff)
         {
-            return GetModel("boss|" + th.id + "|" + hurt, () =>
+            return GetModel("boss|" + th.id + "|" + type + "|" + hurt + "|" + puff, () =>
             {
                 float r = Sim.BossR;
-                var c = Tone(th.Balloon(3, Kind.Boss));
+                Color[] tints = { Color.white, new Color(1f, 0.6f, 0.8f), new Color(0.6f, 0.75f, 1f), new Color(0.7f, 0.5f, 0.95f), new Color(1f, 0.85f, 0.45f) };
+                var c = Tone(Color.Lerp(th.Balloon(3, Kind.Boss), tints[type] * th.Balloon(3, Kind.Boss).maxColorComponent, type == 0 ? 0f : 0.55f));
                 AddPart(tmp, tmpHull, Ball, M(Vector3.zero, V3(r, r, r)), c, MatBalloon);
                 var ink = Neon ? Color.white : new Color(0.12f, 0.08f, 0.15f);
                 var inkM = new Mat(0.6f, 0.6f, 0.1f, 0f, Neon ? 0.8f : 0f);
+                var gold = new Color(1f, 0.8f, 0.2f);
                 for (int k = -1; k <= 1; k += 2)
                 {
                     var e = V3(k * r * 0.33f, r * 0.18f, -r * 0.86f);
@@ -446,28 +502,84 @@ namespace BalloonSiege
                     }
                     else
                     {
-                        tmp.Add(Prims.Sphere, M(e, V3(0.3f, 0.36f, 0.16f)), Color.white, new Mat(0.9f, 1.2f, 0.1f, 0f, Neon ? 0.4f : 0.02f));
+                        tmp.Add(Prims.Sphere, M(e, V3(0.3f, puff ? 0.4f : 0.36f, 0.16f)), Color.white, new Mat(0.9f, 1.2f, 0.1f, 0f, Neon ? 0.4f : 0.02f));
                         tmp.Add(Prims.Sphere, M(e + V3(k * 0.04f, -0.04f, -0.12f), V3(0.14f, 0.16f, 0.08f)), ink, new Mat(0.95f, 2f, 0f, 0f));
-                        tmp.Add(Prims.Cube, M(e + V3(0f, 0.44f, -0.06f), E(0, 0, k * -18f), V3(0.27f, 0.06f, 0.06f)), ink, inkM);
+                        // brows: angry, or lashes for Madame Puff
+                        if (type == 1)
+                            for (int q = 0; q < 3; q++) tmp.Add(Prims.Cube, M(e + V3(k * (0.1f + q * 0.08f), 0.36f - q * 0.04f, -0.08f), E(0, 0, k * (30f + q * 25f)), V3(0.09f, 0.025f, 0.025f)), ink, inkM);
+                        else tmp.Add(Prims.Cube, M(e + V3(0f, 0.44f, -0.06f), E(0, 0, k * -18f), V3(0.27f, 0.06f, 0.06f)), ink, inkM);
                     }
                 }
-                tmp.Add(Prims.Sphere, M(V3(0, -r * 0.4f, -r * 0.88f), V3(r * 0.34f, hurt ? r * 0.22f : r * 0.1f, 0.12f)), new Color(0.25f, 0.05f, 0.1f), new Mat(0.5f, 0.5f, 0f, 0f));
-                // crown
-                var gold = new Color(1f, 0.8f, 0.2f);
-                tmp.Add(Prims.Cyl, M(V3(0, r * 0.95f, 0), V3(r * 0.5f, 0.18f, r * 0.5f)), gold, MatMetal.Glow(0.1f));
-                for (int k = 0; k < 5; k++)
+                // the mouth: a big "O" when about to attack
+                var mouthC = type == 1 ? new Color(0.9f, 0.15f, 0.3f) : new Color(0.25f, 0.05f, 0.1f);
+                if (puff) tmp.Add(Prims.Sphere, M(V3(0, -r * 0.38f, -r * 0.88f), V3(r * 0.2f, r * 0.22f, 0.12f)), mouthC, new Mat(0.5f, 0.5f, 0f, 0f));
+                else tmp.Add(Prims.Sphere, M(V3(0, -r * 0.4f, -r * 0.88f), V3(r * 0.34f, hurt ? r * 0.22f : r * 0.1f, 0.12f)), mouthC, new Mat(0.5f, 0.5f, 0f, 0f));
+                switch (type)
                 {
-                    float a = (k * 72f + 90f) * Mathf.Deg2Rad;
-                    tmp.Add(Prims.Cone, M(V3(Mathf.Cos(a) * r * 0.45f, r * 0.95f + 0.38f, Mathf.Sin(a) * r * 0.45f), V3(0.17f, 0.24f, 0.17f)), gold, MatMetal.Glow(0.1f));
-                    tmp.Add(Prims.Sphere, M(V3(Mathf.Cos(a) * r * 0.45f, r * 0.95f + 0.66f, Mathf.Sin(a) * r * 0.45f), V3(0.07f, 0.07f, 0.07f)), new Color(1f, 0.25f, 0.35f), new Mat(0.9f, 1.5f, 0.2f, 0f, 0.4f));
+                    case 0: // King Bloat: a crown
+                    case 4: // Emperor Pop: a bigger crown and a laurel wreath
+                    {
+                        float cs = type == 4 ? 1.25f : 1f;
+                        tmp.Add(Prims.Cyl, M(V3(0, r * 0.95f, 0), V3(r * 0.5f * cs, 0.18f, r * 0.5f * cs)), gold, MatMetal.Glow(0.1f));
+                        for (int k = 0; k < 5; k++)
+                        {
+                            float a = (k * 72f + 90f) * Mathf.Deg2Rad;
+                            tmp.Add(Prims.Cone, M(V3(Mathf.Cos(a) * r * 0.45f * cs, r * 0.95f + 0.38f * cs, Mathf.Sin(a) * r * 0.45f * cs), V3(0.17f, 0.24f * cs, 0.17f)), gold, MatMetal.Glow(0.1f));
+                            tmp.Add(Prims.Sphere, M(V3(Mathf.Cos(a) * r * 0.45f * cs, r * 0.95f + 0.66f * cs, Mathf.Sin(a) * r * 0.45f * cs), V3(0.07f, 0.07f, 0.07f)), new Color(1f, 0.25f, 0.35f), new Mat(0.9f, 1.5f, 0.2f, 0f, 0.4f));
+                        }
+                        tmp.Add(Prims.Sphere, M(V3(0, r * 0.95f, -r * 0.5f * cs), V3(0.12f, 0.12f, 0.08f)), new Color(0.3f, 0.5f, 1f), new Mat(0.95f, 2f, 0.3f, 0f, 0.4f));
+                        if (type == 4)
+                            for (int k = 0; k < 14; k++)
+                            {
+                                float a = (k / 13f * 200f - 10f) * Mathf.Deg2Rad;
+                                tmp.Add(Bead, M(V3(Mathf.Cos(a) * r * 0.98f, Mathf.Sin(a) * r * 0.98f * 0.4f + r * 0.55f, -r * 0.3f), E(0, 0, a * Mathf.Rad2Deg), V3(0.16f, 0.07f, 0.05f)), new Color(0.35f, 0.65f, 0.3f), MatCloth);
+                            }
+                        break;
+                    }
+                    case 1: // Madame Puff: a big bow
+                    {
+                        var bow = new Color(1f, 0.35f, 0.55f);
+                        for (int k = -1; k <= 1; k += 2) tmp.Add(Prims.Sphere, M(V3(k * 0.42f, r * 0.95f, -0.2f), E(0, 0, k * 25f), V3(0.42f, 0.28f, 0.18f)), bow, MatBalloon);
+                        tmp.Add(Prims.Sphere, M(V3(0, r * 0.95f, -0.26f), V3(0.16f, 0.16f, 0.14f)), bow * 0.85f, MatBalloon);
+                        for (int k = -1; k <= 1; k += 2) tmp.Add(Prims.Sphere, M(V3(k * r * 0.55f, -r * 0.15f, -r * 0.7f), V3(0.22f, 0.13f, 0.05f)), new Color(1f, 0.55f, 0.65f), new Mat(0.3f, 0.2f, 0f, 0f));
+                        break;
+                    }
+                    case 2: // Baron Gust: a top hat, a monocle and a moustache
+                    {
+                        var hat = new Color(0.12f, 0.12f, 0.16f);
+                        tmp.Add(Prims.Cyl, M(V3(0, r * 0.93f, 0), V3(r * 0.62f, 0.05f, r * 0.62f)), hat, MatPlastic);
+                        tmp.Add(Prims.Cyl, M(V3(0, r * 0.93f + 0.5f, 0), V3(r * 0.4f, 0.5f, r * 0.4f)), hat, MatPlastic);
+                        tmp.Add(Prims.Cyl, M(V3(0, r * 0.93f + 0.12f, 0), V3(r * 0.41f, 0.07f, r * 0.41f)), new Color(0.75f, 0.2f, 0.25f), MatCloth);
+                        tmp.Add(Prims.Cyl, M(V3(r * 0.33f, r * 0.18f, -r * 0.95f), E(90, 0, 0), V3(0.24f, 0.02f, 0.24f)), gold, MatMetal);
+                        for (int k = -1; k <= 1; k += 2) tmp.Add(Bead, M(V3(k * 0.32f, -r * 0.2f, -r * 0.92f), E(0, 0, k * -15f), V3(0.3f, 0.07f, 0.06f)), new Color(0.3f, 0.2f, 0.12f), MatCloth);
+                        break;
+                    }
+                    case 3: // Count Inflato: a high collar and fangs
+                    {
+                        var cape = new Color(0.15f, 0.06f, 0.18f);
+                        for (int k = -1; k <= 1; k += 2) tmp.Add(Prims.Wedge, M(V3(k * r * 0.75f, -r * 0.55f, 0.2f), E(0, k * 30f, k * -20f), V3(0.55f, 0.6f, 0.12f)), cape, MatCloth);
+                        for (int k = -1; k <= 1; k += 2) tmp.Add(Prims.Cone, M(V3(k * 0.16f, -r * 0.48f, -r * 0.9f), E(180, 0, 0), V3(0.06f, 0.1f, 0.05f)), Color.white, MatPlastic);
+                        tmp.Add(Prims.Wedge, M(V3(0, r * 0.82f, -r * 0.4f), E(0, 0, 180f), V3(0.25f, 0.15f, 0.2f)), new Color(0.1f, 0.06f, 0.12f), MatCloth);
+                        break;
+                    }
                 }
-                tmp.Add(Prims.Sphere, M(V3(0, r * 0.95f, -r * 0.5f), V3(0.12f, 0.12f, 0.08f)), new Color(0.3f, 0.5f, 1f), new Mat(0.95f, 2f, 0.3f, 0f, 0.4f));
             });
         }
 
         // ------------------------------------------------------------------ harpoons
         void DrawShot(Shot s)
         {
+            if (s.kind == 2)
+            {
+                // a laser beam: a hot core in a soft glow, flickering
+                float fl = 0.85f + 0.15f * Mathf.Sin(T * 90f + s.x * 7f);
+                float hh = Mathf.Max(0.05f, (s.tip - s.y0) * 0.5f);
+                var core = s.owner == 1 && sim.players > 1 ? new Color(0.5f, 0.9f, 1f) : new Color(1f, 0.35f, 0.4f);
+                dyn.AddRounded(M(V3(s.x, s.y0 + hh, 0f), Vector3.one), V3(0.045f * fl, hh, 0.045f * fl), 0.04f, Color.Lerp(core, Color.white, 0.6f), MatGlow(2f));
+                dynGlass.AddRounded(M(V3(s.x, s.y0 + hh, 0f), Vector3.one), V3(0.16f * fl, hh + 0.05f, 0.16f * fl), 0.15f, new Color(core.r, core.g, core.b, 0.4f), MatGlow(1.2f));
+                draw.z = -0.4f; draw.Soft(V(s.x, s.tip), V(0.5f, 0.5f), A(core, 0.7f));
+                return;
+            }
             if (s.kind == 1)
             {
                 var bc = Neon ? th.wire : new Color(1f, 0.85f, 0.35f);
@@ -480,6 +592,12 @@ namespace BalloonSiege
             Color c1 = th.wire, c2 = Color.Lerp(th.wire, Color.black, 0.3f);
             if (cos != null && w != "wi_theme" && w != "wi_rainbow") { c1 = cos.c1; c2 = cos.c2; }
             if (!Neon && th.style == Theme.Toon && w == "wi_theme") { c1 = new Color(0.85f, 0.87f, 0.95f); c2 = new Color(0.55f, 0.58f, 0.7f); }
+            // co-op: each player's wire has its own colour
+            if (sim != null && sim.players > 1 && screen == Scr.Play && (w == "wi_theme" || CosOf(0, Cos.WireKind) == CosOf(1, Cos.WireKind)))
+            {
+                var pc = PlayerColour(s.owner);
+                c1 = Color.Lerp(c1, pc, 0.65f); c2 = Color.Lerp(c2, pc * 0.7f, 0.65f);
+            }
             var wm = w == "wi_laser" || Neon ? MatGlow(1.1f) : w == "wi_gold" ? MatMetal : new Mat(0.6f, 0.8f, 0.3f, 0f);
             if (w == "wi_laser")
             {
@@ -495,7 +613,9 @@ namespace BalloonSiege
                 for (float y = s.y0 + step; y <= s.tip; y += step, k++)
                 {
                     float a = y * 9f;
-                    var cur = V3(s.x + Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad);
+                    // a stuck sticky wire wobbles like a plucked string
+                    float wob = s.stuck > 0f ? Mathf.Sin(T * 16f) * 0.06f * Mathf.Sin((y - s.y0) / Mathf.Max(0.1f, s.tip - s.y0) * Mathf.PI) : 0f;
+                    var cur = V3(s.x + Mathf.Cos(a) * rad + wob, y, Mathf.Sin(a) * rad);
                     Color c = w == "wi_rainbow" ? Color.HSVToRGB(Mathf.Repeat(k * 0.05f + T * 0.5f, 1f), 0.75f, 1f) : (k % 2 == 0 ? c1 : c2);
                     var mid = (prev + cur) * 0.5f;
                     var dir = cur - prev;
@@ -505,6 +625,7 @@ namespace BalloonSiege
                 }
             }
             var tipC = Neon ? th.wire : new Color(0.82f, 0.85f, 0.92f);
+            if (s.tip >= Sim.Ceil - 0.02f && Mathf.Repeat(T * 20f + s.x, 1f) < 0.6f) { draw.z = -0.4f; draw.Soft(V(s.x, s.tip - 0.05f), V(0.35f, 0.25f), new Color(1f, 0.9f, 0.6f, 0.7f)); }
             if (s.stuck > 0f) dyn.Add(Prims.Sphere, M(V3(s.x, s.tip - 0.1f, 0f), V3(0.16f, 0.13f, 0.16f)), new Color(1f, 0.5f, 0.65f), new Mat(0.8f, 1.2f, 0.3f, 0f, 0.15f));
             else dyn.Add(Prims.Cone, M(V3(s.x, s.tip - 0.08f, 0f), V3(0.13f, 0.16f, 0.13f)), tipC, Neon ? MatGlow(1f) : MatMetal);
         }
@@ -512,8 +633,10 @@ namespace BalloonSiege
         // ------------------------------------------------------------------ items
         void DrawDrop(Drop d)
         {
-            if (d.life < 2f && Mathf.Repeat(T * 8f, 1f) < 0.35f) return;
-            var p = V3(d.p.x, d.p.y + Mathf.Sin(T * 4f + d.p.x) * 0.06f, 0f);
+            // blink before vanishing (faster near the end)
+            if (d.life < 2.5f && Mathf.Repeat(T * (d.life < 1f ? 12f : 6f), 1f) < 0.35f) return;
+            float bounce = d.landed && d.landT < 0.5f ? Mathf.Abs(Mathf.Sin(d.landT * Mathf.PI * 4f)) * (0.5f - d.landT) * 0.5f : 0f;
+            var p = V3(d.p.x, d.p.y + Mathf.Sin(T * 4f + d.p.x) * 0.06f + bounce, 0f);
             var spin = E(0, T * 110f, 0);
             Color bg = ItemColour(d.type);
             bool orb = d.type != Item.Fruit && d.type != Item.Coin;
@@ -574,6 +697,21 @@ namespace BalloonSiege
                 case Item.Coin:
                     dyn.Add(Prims.Cyl, M(p, E(90, T * 200f, 0), V3(0.24f, 0.04f, 0.24f)), new Color(1f, 0.78f, 0.2f), MatMetal.Glow(0.2f));
                     break;
+                case Item.Triple:
+                    for (int k = -1; k <= 1; k++) { dyn.Add(Prims.Cyl, R(V3(k * 0.1f, -0.04f, 0), V3(0.025f, 0.12f, 0.025f), I), metal, MatMetal); dyn.Add(Prims.Cone, R(V3(k * 0.1f, 0.12f, 0), V3(0.06f, 0.07f, 0.06f), I), new Color(1f, 0.85f, 0.4f), MatMetal); }
+                    break;
+                case Item.Laser:
+                    dyn.Add(Prims.Hex, R(Vector3.zero, V3(0.07f, 0.2f, 0.07f), I), new Color(1f, 0.35f, 0.4f), MatGlow(1.2f));
+                    dyn.Add(Prims.Cone, R(V3(0, 0.25f, 0), V3(0.07f, 0.06f, 0.07f), I), new Color(1f, 0.7f, 0.75f), MatGlow(1.4f));
+                    break;
+                case Item.Magnet:
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        dyn.Add(Prims.Cube, R(V3(k * 0.1f, 0.0f, 0), V3(0.045f, 0.12f, 0.045f), I), new Color(0.9f, 0.2f, 0.25f), MatPlastic);
+                        dyn.Add(Prims.Cube, R(V3(k * 0.1f, -0.14f, 0), V3(0.045f, 0.035f, 0.045f), I), metal, MatMetal);
+                    }
+                    dyn.Add(Prims.Cube, R(V3(0, 0.13f, 0), V3(0.145f, 0.04f, 0.045f), I), new Color(0.9f, 0.2f, 0.25f), MatPlastic);
+                    break;
             }
         }
 
@@ -587,6 +725,9 @@ namespace BalloonSiege
             Item.Dynamite => new Color(1f, 0.62f, 0.11f),
             Item.Slow => new Color(0.85f, 0.75f, 1f),
             Item.Life => new Color(1f, 0.6f, 0.7f),
+            Item.Triple => new Color(1f, 0.75f, 0.3f),
+            Item.Laser => new Color(1f, 0.4f, 0.45f),
+            Item.Magnet => new Color(1f, 0.55f, 0.55f),
             _ => Color.white,
         };
 
@@ -627,6 +768,16 @@ namespace BalloonSiege
                     case 4: draw.z = q.z - 0.5f; draw.Line(q.p, q.p - q.v * 0.04f, 0.05f, c); break;
                     case 5: dynGlass.Add(Prims.Sphere, M(p3, V3(sz, sz, sz) * 1.5f), new Color(q.c.r, q.c.g, q.c.b, 0.15f * (1f - k)), MatGlass); break;
                     case 6: dyn.Add(Prims.Sphere, M(p3, V3(sz, sz, sz) * 0.8f), q.c, MatGlow(1.6f)); break;
+                    case 8: // a soft puff of dust or smoke that grows and fades
+                    {
+                        float g = q.size * (1f + k * 2.2f);
+                        dynGlass.Add(Prims.Sphere, M(p3, V3(g, g * 0.8f, g)), new Color(q.c.r, q.c.g, q.c.b, 0.35f * (1f - k) * q.c.a), new Mat(0.1f, 0.05f, 0.2f, 0f, 0.05f));
+                        break;
+                    }
+                    case 9: // a soft glowing spark
+                        draw.z = q.z - 0.3f;
+                        draw.Soft(q.p, V(q.size, q.size) * (2.4f - k), A(q.c, 0.9f * (1f - k)));
+                        break;
                 }
             }
         }
@@ -636,7 +787,8 @@ namespace BalloonSiege
         {
             var sb = new System.Text.StringBuilder(64);
             sb.Append(th.id).Append('|').Append(place).Append('|').Append(s.stage).Append('|');
-            foreach (var bl in s.blocks) sb.Append(bl.Alive ? (char)('0' + Mathf.Clamp(bl.steel ? 9 : bl.hp, 0, 9)) : 'x');
+            foreach (var bl in s.blocks) sb.Append(bl.moveAxis != 0 ? 'm' : bl.Alive ? (char)('0' + Mathf.Clamp(bl.steel ? 9 : bl.hp, 0, 9)) : 'x');
+            sb.Append('|').Append(Save.Quality);
             string key = sb.ToString();
             if (key == sceneKey) return;
             sceneKey = key;
@@ -644,8 +796,10 @@ namespace BalloonSiege
             Floor();
             Pillars();
             foreach (var l in s.ladders) Ladder3D(l);
-            foreach (var bl in s.blocks) if (bl.Alive) Block3D(bl);
+            foreach (var bl in s.blocks) if (bl.Alive && bl.moveAxis == 0) Block3D(bl);
+            HazardScene(s);
             Landmark3D(place);
+            KenneyLandmark(place);
             Props(place);
             scene.Build(); sceneHull.Build(); sceneGlass.Build();
         }
@@ -829,7 +983,7 @@ namespace BalloonSiege
                             LM(Prims.Cube, x + kx * 0.4f, 4.9f, 0.11f, 1.7f, 0.11f, kz * 0.4f, E(-kz * 6f, 0, kx * 6f));
                     LM(Prims.Cube, x, 6.6f, 0.42f, 0.1f, 0.42f, 0f, null, true);
                     LM(Prims.Pyramid, x, 7.45f, 0.18f, 0.85f, 0.18f);
-                    for (int i = 0; i < 5; i++)
+                    for (int i = 0; i < (Neon ? 5 : 0); i++)
                     {
                         float bx = -8f + i * 1.75f, bh = 1.2f + (i % 2) * 0.4f;
                         LM(Prims.Cube, bx, bh * 0.5f, 0.8f, bh * 0.5f, 0.9f, 1f);
@@ -859,8 +1013,9 @@ namespace BalloonSiege
                     for (int i = 0; i < 12; i++) LM(Prims.Cube, -3.4f + i * 1.05f, 1.6f, 0.15f, 0.4f, 0.02f, -0.22f, null, true);
                     break;
                 }
-                case 5: // New York: a skyline with lit windows
+                case 5: // New York: a skyline with lit windows (Kenney buildings in the normal looks)
                 {
+                    if (!Neon) break;
                     float[] hs = { 2.4f, 3.6f, 2.0f, 5.0f, 3.1f, 6.6f, 2.8f, 4.2f, 3.4f, 2.2f, 4.8f, 2.6f };
                     var win = th.night || Neon ? new Color(1f, 0.85f, 0.45f) : LDetail;
                     for (int i = 0; i < hs.Length; i++)
@@ -922,7 +1077,7 @@ namespace BalloonSiege
                 case 9: // the Great Wall over the hills
                     LM(Prims.Sphere, -4f, 0f, 7f, 3.5f, 4f, 3f);
                     LM(Prims.Sphere, 6f, 0f, 5f, 2.6f, 3f, 1f);
-                    for (int k = 0; k < 22; k++)
+                    for (int k = 0; k < (Neon ? 22 : 0); k++)
                     {
                         float x = -10f + k * 0.95f;
                         float y = HillY(x);
@@ -933,15 +1088,27 @@ namespace BalloonSiege
                     }
                     break;
             }
-            // far hills around the horizon (not in the neon look)
+            // far hills around the horizon (not in the neon look), in layers for depth
             if (!Neon)
             {
+                var mid = Color.Lerp(th.ground, th.far, 0.4f);
+                for (int i = 0; i < 7; i++)
+                {
+                    float x = -60f + i * 20f + (place * 5 % 9), w = 12f + (i * 3) % 7;
+                    scene.Add(Prims.Sphere, M(V3(x, -1.5f, 34f + (i % 2) * 5f), V3(w, 4.5f + (i * 5) % 4, 6f)), Color.Lerp(mid, SkyC(false, place), 0.12f), MatStone);
+                }
+                var farC = Color.Lerp(th.far, SkyC(false, place), 0.55f);
+                for (int i = 0; i < 6; i++)
+                {
+                    float x = -150f + i * 60f + (place * 13 % 17), w = 40f + (i * 11) % 20;
+                    scene.Add(Prims.Cone, M(V3(x, 6f, 130f), V3(w, 14f + (i * 7) % 8, 12f)), farC, MatStone);
+                }
                 var hc = Color.Lerp(th.ground, th.far, 0.6f);
                 for (int i = 0; i < 9; i++)
                 {
                     float x = -80f + i * 20f + (place * 7 % 11), w = 14f + (i * 5) % 9;
                     var m = M(V3(x, -2f, 70f + (i % 3) * 10f), V3(w, 9f + (i * 7) % 6, 10f));
-                    scene.Add(Px ? Prims.LowSphere : Prims.Sphere, m, Color.Lerp(hc, th.Sky(false, place), 0.25f + (i % 3) * 0.12f), MatStone);
+                    scene.Add(Px ? Prims.LowSphere : Prims.Sphere, m, Color.Lerp(hc, SkyC(false, place), 0.25f + (i % 3) * 0.12f), MatStone);
                 }
             }
         }
@@ -960,35 +1127,37 @@ namespace BalloonSiege
         {
             if (Neon) return;
             string key = th.id;
-            if (cloudKey != key || cloudModel == null)
+            if (cloudKey != key || clouds[0] == null)
             {
                 cloudKey = key;
-                tmp.Clear(); tmpHull.Clear(); tmpGlass.Clear();
-                var c = A(th.cloud, 1f);
-                var mat = new Mat(0.1f, 0.05f, 0.35f, Px ? 0f : 0.7f, th.night ? 0f : 0.15f);
-                if (Px)
+                // three fluffy cloud shapes made of many soft puffs (lit softly from below and the side)
+                for (int v = 0; v < clouds.Length; v++)
                 {
-                    tmp.Add(Prims.Cube, M(V3(0, 0, 0), V3(2.4f, 0.6f, 1.2f)), c, mat);
-                    tmp.Add(Prims.Cube, M(V3(-0.6f, 0.8f, 0), V3(1.2f, 0.5f, 1f)), c, mat);
-                    tmp.Add(Prims.Cube, M(V3(0.9f, 0.6f, 0.2f), V3(0.9f, 0.4f, 0.9f)), c, mat);
+                    tmp.Clear(); tmpHull.Clear(); tmpGlass.Clear();
+                    var c = A(th.cloud, 1f);
+                    var mat = new Mat(0.1f, 0.05f, 0.45f, 0f, th.night ? 0f : 0.22f);
+                    var rr = new System.Random(v * 97 + 5);
+                    int n = 7 + v * 2;
+                    for (int k = 0; k < n; k++)
+                    {
+                        float x = (k - (n - 1) * 0.5f) * (0.55f + v * 0.05f) + (float)(rr.NextDouble() - 0.5) * 0.4f;
+                        float top = 1f - Mathf.Abs(x) / ((n - 1) * 0.35f + 0.6f);
+                        float s = 0.55f + top * 0.75f + (float)rr.NextDouble() * 0.25f;
+                        tmp.Add(Prims.Sphere, M(V3(x, s * 0.45f, (float)(rr.NextDouble() - 0.5) * 0.6f), V3(s, s * 0.85f, s * 0.8f)), Color.Lerp(c, c * 0.9f, (float)rr.NextDouble() * 0.3f), mat);
+                    }
+                    tmp.Add(Prims.Sphere, M(V3(0, 0.1f, 0), V3(n * 0.3f, 0.45f, 0.9f)), c * 0.94f, mat);
+                    clouds[v] = new Model { solid = CopyMesh(tmp, "cloud" + v) };
                 }
-                else
-                {
-                    tmp.Add(Prims.Sphere, M(V3(0, 0, 0), V3(2.4f, 0.9f, 1.4f)), c, mat);
-                    tmp.Add(Prims.Sphere, M(V3(-0.9f, 0.7f, 0), V3(1.3f, 1.1f, 1.1f)), c, mat);
-                    tmp.Add(Prims.Sphere, M(V3(0.9f, 0.55f, 0.2f), V3(1.1f, 0.95f, 1f)), c, mat);
-                    tmp.Add(Prims.Sphere, M(V3(1.9f, 0.1f, 0f), V3(0.9f, 0.6f, 0.8f)), c, mat);
-                }
-                cloudModel = new Model { solid = CopyMesh(tmp, "cloud") };
             }
-            for (int i = 0; i < 6; i++)
+            int count = Save.Quality == 0 ? 5 : 9;
+            for (int i = 0; i < count; i++)
             {
-                float z = 28f + (i % 3) * 9f;
-                float span = 90f;
-                float x = Mathf.Repeat(i * 17.3f + T * (0.25f + (i % 3) * 0.08f), span) - span * 0.5f;
-                float y = 11.2f + (i % 4) * 2f;
-                float s = 1.4f + (i % 3) * 0.5f;
-                Graphics.DrawMesh(cloudModel.solid, M(V3(x, y, z), V3(s, s, s)), litMat, 0, cam, 0, null, false, false);
+                float z = 26f + (i % 4) * 8f;
+                float span = 100f;
+                float x = Mathf.Repeat(i * 13.3f + T * (0.22f + (i % 3) * 0.07f), span) - span * 0.5f;
+                float y = 11f + (i % 4) * 1.8f + (i % 3) * 0.6f;
+                float s = 1.1f + (i % 3) * 0.45f;
+                Graphics.DrawMesh(clouds[i % clouds.Length].solid, M(V3(x, y, z), V3(s, s, s)), litMat, 0, cam, 0, null, false, false);
             }
         }
 

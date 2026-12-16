@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace BalloonSiege
 {
-    /// <summary>Little synthesised sounds, made once at start (no audio files).</summary>
+    /// <summary>
+    /// Sounds and music. Recorded sounds (CC0, Resources/Audio) are used where there is one; the rest are
+    /// little synthesised sounds made once at start. Music streams from Resources/Audio/Music.
+    /// </summary>
     public class Sfx : MonoBehaviour
     {
         public static Sfx I;
@@ -37,17 +40,73 @@ namespace BalloonSiege
             Make("bossdown", 1.1f, (t, k) => (Noise() * 0.6f * (1f - k) + Tri(t, 200f + 400f * k) * 0.4f) * Env(k, 0.003f) * 0.6f);
             Make("tick", 0.06f, (t, k) => Sin(t, 1500f) * Env(k, 0.002f) * 0.3f);
             Make("click", 0.05f, (t, k) => Sin(t, 900f) * Env(k, 0.003f) * 0.3f);
+            Make("wind", 1.4f, (t, k) => Noise() * Mathf.Sin(k * Mathf.PI) * (0.5f + 0.5f * Mathf.Sin(t * 9f)) * 0.22f);
+            Make("spit", 0.22f, (t, k) => (Sin(t, 300f + 500f * k) * 0.6f + Noise() * 0.2f) * Env(k, 0.005f) * 0.5f);
+            Make("boing", 0.35f, (t, k) => Sin(t, 180f + 260f * Mathf.Sin(k * Mathf.PI * 0.8f) + 40f * Mathf.Sin(t * 60f)) * Env(k, 0.004f) * 0.55f);
+            Make("laser", 0.18f, (t, k) => (Sin(t, 2400f - 1800f * k) * 0.5f + Sq(t, 1200f - 900f * k) * 0.2f) * Env(k, 0.002f) * 0.35f);
+            Make("whoosh", 0.3f, (t, k) => Noise() * Mathf.Sin(k * Mathf.PI) * 0.25f);
+
+            // recorded sounds replace the synthesised ones of the same name
+            foreach (var c in Resources.LoadAll<AudioClip>("Audio"))
+                if (c != null && !c.name.StartsWith("level") && c.name != "menu" && c.name != "ending") rec[c.name] = c;
+            if (rec.TryGetValue("bomb2", out var b2)) layer["bomb"] = b2;
+            if (rec.TryGetValue("thud", out var th)) layer["boss"] = th;
+
+            music = gameObject.AddComponent<AudioSource>();
+            music.loop = true; music.playOnAwake = false; music.volume = 0f;
             ApplySettings();
         }
 
-        public void ApplySettings() => AudioListener.volume = Save.Sound ? 1f : 0f;
+        readonly Dictionary<string, AudioClip> rec = new Dictionary<string, AudioClip>();
+        readonly Dictionary<string, AudioClip> layer = new Dictionary<string, AudioClip>();
+        AudioSource music;
+        string musicName = "";
+        float musicVol, musicPitch = 1f;
+        const float MusicLevel = 0.42f;
+
+        public void ApplySettings()
+        {
+            AudioListener.volume = Save.Sound || Save.Music == 1 ? 1f : 0f;
+        }
 
         public void Play(string name, float vol = 1f, float pitch = 1f)
         {
-            if (!Save.Sound || !clips.TryGetValue(name, out var c)) return;
+            if (!Save.Sound) return;
+            AudioClip c;
+            // a recorded sound if there is one (the synthesised shot and hit stay: short and punchy)
+            bool keepSynth = name == "shoot" || name == "vulcan" || name == "bomb" || name == "boss";
+            if (keepSynth || !rec.TryGetValue(name, out c)) clips.TryGetValue(name, out c);
+            if (c == null) return;
             var s = src[next++ % src.Length];
             s.pitch = pitch;
             s.PlayOneShot(c, vol);
+            if (layer.TryGetValue(name, out var l)) { var s2 = src[next++ % src.Length]; s2.pitch = pitch; s2.PlayOneShot(l, vol * 0.8f); }
+        }
+
+        /// <summary>Which music should play ("" = none). Fades between tracks.</summary>
+        public void Music(string name, float pitch = 1f, float level = 1f)
+        {
+            if (music == null) return;
+            if (Save.Music != 1) name = "";
+            musicPitch = pitch;
+            if (name != musicName)
+            {
+                musicName = name;
+                if (name.Length == 0) { musicVol = 0f; return; }
+                var c = Resources.Load<AudioClip>("Audio/Music/" + name);
+                if (c == null) return;
+                music.clip = c; music.time = 0f; music.volume = 0f; music.Play();
+            }
+            musicVol = name.Length > 0 ? MusicLevel * level : 0f;
+        }
+
+        void Update()
+        {
+            if (music == null) return;
+            float dt = Time.unscaledDeltaTime;
+            music.volume = Mathf.MoveTowards(music.volume, musicVol, dt * 0.8f);
+            music.pitch = Mathf.MoveTowards(music.pitch, musicPitch, dt * 0.6f);
+            if (music.volume <= 0.001f && musicVol <= 0f && music.isPlaying) music.Stop();
         }
 
         static System.Random rnd = new System.Random(7);

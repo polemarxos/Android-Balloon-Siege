@@ -186,7 +186,8 @@ namespace BalloonSiege
             else if (kind == 1) { fill = Panel; text = Lum(Panel) > 0.55f ? th.text : Color.white; }
             else { fill = A(Panel, 0.8f); text = th.dim; }
             if (!enabled) { fill = A(fill, 0.4f); text = A(text, 0.45f); }
-            var rr = hot ? new Rect(r.x, r.y + 5, r.width, r.height) : r;
+            // pressed: the button squashes down a little
+            var rr = hot ? new Rect(r.x + r.width * 0.02f, r.y + 5 + r.height * 0.03f, r.width * 0.96f, r.height * 0.94f) : r;
             if (th.style == Theme.Neon && kind == 0) Box(new Rect(r.x - 6, r.y - 6, r.width + 12, r.height + 12), A(main, 0.2f), rad + 6);
             Card(rr, fill, rad, hot ? 2f : kind == 2 ? 5f : 8f);
             if (kind == 1) Frame(rr, A(main, 0.9f), PixelUI ? 4f : 3f, rad);
@@ -203,6 +204,7 @@ namespace BalloonSiege
         {
             GUI.matrix = Matrix4x4.Scale(new Vector3(gs, gs, 1f));
             PollKeyboard();
+            PageAnimBegin();
             switch (screen)
             {
                 case Scr.Title: DrawTitle(); break;
@@ -215,6 +217,8 @@ namespace BalloonSiege
                 case Scr.Awards: DrawAwards(); break;
                 case Scr.Play: DrawPlay(); break;
             }
+            PageAnimEnd();
+            if (screen == Scr.Play) DrawFlies();
             DrawToasts(screen == Scr.Play ? HudH + safeTop + 150f : VH - safeBot - 260f);
             if (noteT > 0f && Event.current.type == EventType.Repaint) noteT -= Time.unscaledDeltaTime;
             if (noteT > 0f)
@@ -223,6 +227,7 @@ namespace BalloonSiege
                 Card(r, A(Ink, 0.92f), 30);
                 Txt(r, note, Fit(note, Body, 34, 980), Color.white, TextAnchor.MiddleCenter, Body);
             }
+            DrawWipe();
         }
 
         void Note(string s) { note = s; noteT = 2.8f; }
@@ -285,13 +290,13 @@ namespace BalloonSiege
             GoldChip(R0, safeTop + 24f);
             float bw = Mathf.Min(620f, VW * 0.4f), bx = R0 - bw, by = safeTop + 120f;
             int st = Save.LastStage;
-            if (Btn(new Rect(bx, by, bw, 118), "WORLD TOUR", 0, 50)) StartSolo(st);
-            Txt(new Rect(bx, by + 120, bw, 40), "Stage " + st + " · " + Stages.Title(st), 26, A(TitleCol, 0.85f));
+            if (Btn(new Rect(bx, by, bw, 118), "WORLD TOUR", 0, 50)) Wipe(() => StartSolo(st));
+            Txt(new Rect(bx, by + 120, bw, 40), "Stage " + st + " · " + Stages.Title(st) + " · " + DiffName(Save.Difficulty), 26, A(TitleCol, 0.85f));
             if (Btn(new Rect(bx, by + 170, bw, 100), "CO-OP ONLINE", 1, 40)) { Go(Scr.Online); onlineStep = 0; }
             float hw = (bw - 20f) * 0.5f, ry = by + 290f;
             if (Btn(new Rect(bx, ry, hw, 88), "STAGES", 1, 32)) { pickForRoom = false; Go(Scr.Map); }
             if (Btn(new Rect(bx + hw + 20, ry, hw, 88), "THEMES", 1, 32)) Go(Scr.Themes);
-            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 1; Go(Scr.Shop); }
+            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 0; Go(Scr.Shop); }
             if (Btn(new Rect(bx + hw + 20, ry + 106, hw, 88), "AWARDS " + Achievements.DoneCount() + "/" + Achievements.All.Length, 1, 28)) Go(Scr.Awards);
             if (Btn(new Rect(bx, ry + 212, hw, 76), "HOW TO PLAY", 2, 26)) Go(Scr.Help);
             if (Btn(new Rect(bx + hw + 20, ry + 212, hw, 76), "SETTINGS", 2, 26)) Go(Scr.Settings);
@@ -364,18 +369,20 @@ namespace BalloonSiege
                     int st = first + k;
                     bool unlocked = st <= Save.MaxStage;
                     var br = new Rect(bx + k * (bsz + 16f), r.y + 14f, bsz, rowH - 58f);
+                    stageRects[st] = br;
                     string lab = Stages.IsBoss(st) ? "BOSS" : st.ToString();
                     bool cur = st == Save.LastStage;
                     if (Btn(br, lab, cur ? 0 : 1, 32, unlocked))
                     {
                         if (pickForRoom) { hostStage = st; net.UpdateInfo(st); screen = Scr.Online; onlineStep = 1; }
-                        else StartSolo(st);
+                        else Wipe(() => StartSolo(st));
                     }
                     int sStars = Save.Stars(st);
                     for (int q = 0; q < 3; q++)
                         Tex(new Rect(br.center.x - 45 + q * 32, br.yMax + 8, 26, 26), starTex, q < sStars ? new Color(1f, 0.8f, 0.2f) : A(th.dim, 0.35f));
                 }
             }
+            if (!pickForRoom) DrawMapHero();
             ReleaseHeaderClick();
             Header(pickForRoom ? "PICK A STAGE" : "WORLD TOUR", () => Go(pickForRoom ? Scr.Online : Scr.Title));
         }
@@ -448,6 +455,16 @@ namespace BalloonSiege
             float top = ContentTop + 96f;
             float w = Mathf.Min(1560f, VW - L0 * 2f), x0 = (VW - w) * 0.5f;
             HoldHeaderClick(top);
+            if (shopKind == 0)
+            {
+                DrawUpgrades(top, x0, w);
+                ReleaseHeaderClick();
+                Box(new Rect(0, ContentTop - 20f, VW, 116f), A(th.bg, 0.96f), 0);
+                ShopTabs(x0, w);
+                Header("SHOP", () => Go(Scr.Title));
+                GoldChip(R0, safeTop + 30f);
+                return;
+            }
             var list = new List<Cos>();
             foreach (var c in Cos.All) if (c.kind == shopKind) list.Add(c);
             int cols = 4;
@@ -482,12 +499,26 @@ namespace BalloonSiege
             }
             ReleaseHeaderClick();
             Box(new Rect(0, ContentTop - 20f, VW, 116f), A(th.bg, 0.96f), 0);
-            float tw = (w - 20f) / 2f;
-            for (int k = 1; k < 3; k++)
-                if (Btn(new Rect(x0 + (k - 1) * (tw + 20f), ContentTop, tw, 74), Cos.KindNames[k], shopKind == k ? 0 : 2, 30)) { shopKind = k; scroll = 0f; }
+            ShopTabs(x0, w);
             Header("SHOP", () => Go(Scr.Title));
             GoldChip(R0, safeTop + 30f);
         }
+
+        void ShopTabs(float x0, float w)
+        {
+            float tw = (w - 40f) / 3f;
+            for (int k = 0; k < 3; k++)
+                if (Btn(new Rect(x0 + k * (tw + 20f), ContentTop, tw, 74), Cos.KindNames[k], shopKind == k ? 0 : 2, 30)) { shopKind = k; scroll = 0f; }
+        }
+
+        static string BossHint(int stage) => (stage / 10) switch
+        {
+            1 => "He belly-flops from up high",
+            2 => "She spits little balloons at you",
+            3 => "He blows you across the stage",
+            4 => "At half health he splits in two",
+            _ => "The emperor knows every trick",
+        };
 
         static string AwardName(string id)
         {
@@ -583,14 +614,24 @@ namespace BalloonSiege
             float w = Mathf.Min(900f, VW - L0 * 2f), x = (VW - w) * 0.5f, y = top + 10f;
             if (Btn(new Rect(x, y, w, 90), "NAME: " + Save.Name, 1, 32)) AskName();
             y += 110f;
-            if (Btn(new Rect(x, y, w, 90), "SOUND: " + (Save.Sound ? "ON" : "OFF"), 1, 32)) { Save.Sound = !Save.Sound; Sfx.I.ApplySettings(); }
+            if (Btn(new Rect(x, y, w, 90), "DIFFICULTY: " + Save.DifficultyNames[Save.Difficulty], 1, 32))
+            {
+                Save.Difficulty = (Save.Difficulty + 1) % 3;
+                Note(Save.Difficulty == 0 ? "Easy: more time, slower balloons" : Save.Difficulty == 1 ? "Normal: the game as it's meant to be" : "Arcade: one life, double gold");
+            }
             y += 110f;
-            if (Btn(new Rect(x, y, w, 90), "VIBRATION: " + (Save.Vibrate ? "ON" : "OFF"), 1, 32)) Save.Vibrate = !Save.Vibrate;
+            float hw2 = (w - 20f) * 0.5f;
+            if (Btn(new Rect(x, y, hw2, 90), "SOUND: " + (Save.Sound ? "ON" : "OFF"), 1, 32)) { Save.Sound = !Save.Sound; Sfx.I.ApplySettings(); }
+            if (Btn(new Rect(x + hw2 + 20f, y, hw2, 90), "MUSIC: " + (Save.Music == 1 ? "ON" : "OFF"), 1, 32)) { Save.Music = 1 - Save.Music; Sfx.I.ApplySettings(); }
             y += 110f;
+            if (Btn(new Rect(x, y, hw2, 90), "VIBRATION: " + (Save.Vibrate ? "ON" : "OFF"), 1, 32)) Save.Vibrate = !Save.Vibrate;
             string[] sz = { "SMALL", "NORMAL", "BIG" };
-            if (Btn(new Rect(x, y, w, 90), "BUTTON SIZE: " + sz[Save.PadSize], 1, 32)) Save.PadSize = (Save.PadSize + 1) % 3;
+            if (Btn(new Rect(x + hw2 + 20f, y, hw2, 90), "BUTTONS: " + sz[Save.PadSize], 1, 32)) Save.PadSize = (Save.PadSize + 1) % 3;
+            y += 110f;
+            string[] q = { "LOW", "MEDIUM", "HIGH" };
+            if (Btn(new Rect(x, y, w, 90), "GRAPHICS: " + q[Save.Quality], 1, 32)) { Save.Quality = (Save.Quality + 1) % 3; ApplyQuality(); Note(Save.Quality == 0 ? "Low: smooth on older phones" : Save.Quality == 1 ? "Medium: balanced" : "High: every effect on"); }
             y += 120f;
-            Txt(new Rect(x, y, w, 60), "3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
+            Txt(new Rect(x, y, w, 60), "Music: Juhani Junkala (CC0). Sounds: Kenney, AntumDeluge and OpenGameArt (CC0). 3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
             Save.Flush();
         }
 
@@ -603,9 +644,9 @@ namespace BalloonSiege
             string[] heads = { "Controls", "Balloons", "Power-ups" };
             string[] bodies =
             {
-                "Left thumb: slide left and right to walk, up and down on a ladder to climb.\nRight thumb: FIRE shoots a harpoon wire straight up.\n\nA balloon that touches you costs a life and the stage starts again. Pop every balloon before the time runs out!\n\nCo-op online: you share the lives. If your mate is knocked down, walk into their bubble to help them up.",
-                "Big balloons split into two smaller ones. The smallest just pop.\n\nHexagons fly in straight lines.\nIce balloons shatter into three little shards.\nBomb balloons blow up everything near them.\nGold balloons give gold.\n\nEvery 10th stage is a boss balloon: hit it again and again!",
-                "Double wire: two harpoons at once.\nSticky wire: stays on the ceiling for a moment.\nVulcan gun: hold FIRE for rapid shots.\nShield: survives one hit.\nFreeze clock: balloons stop for 5 s.\nDynamite: every balloon breaks down to the smallest size.\nSlow-mo, +1 life, fruit and gold.",
+                "Left thumb: slide left and right to walk, up and down on a ladder to climb (and up on a spring to jump).\nRight thumb: FIRE shoots a harpoon wire straight up.\n\nA balloon that touches you costs a life and the stage starts again. Pop every balloon before the time runs out!\n\nPlaces have their own tricks: ice, sand, wind, moving platforms, springs and conveyor belts.\n\nCo-op: you share the lives. Walk into your mate's bubble to help them up.",
+                "Big balloons split into two smaller ones. The smallest just pop.\n\nHexagons fly in straight lines. Ice balloons shatter into three shards. Bombs blow up everything near them. Gold balloons give gold.\n\nPop balloons quickly one after another for a chain. Hit one right at the top of its bounce for a TOP POP, and clear a stage without missing a shot for PERFECT AIM.\n\nEvery 10th stage is a boss with its own tricks.",
+                "Double / Triple wire: two or three harpoons at once.\nSticky wire: stays on the ceiling.\nVulcan gun: hold FIRE.\nLaser: an instant beam.\nPick up a second weapon and both work together for 8 s!\nShield: survives one hit.\nFreeze clock, Slow-mo, Magnet (pulls items to you), Dynamite, +1 life, fruit and gold.\nThe shop sells upgrades.",
             };
             for (int k = 0; k < 3; k++)
             {
@@ -751,6 +792,9 @@ namespace BalloonSiege
                 TxtO(new Rect(0, VH * 0.32f, VW, 140), t1, 110, A(Main, a), A(th.style == Theme.Neon ? Color.black : th.outline, a), TextAnchor.MiddleCenter, Head);
                 TxtO(new Rect(0, VH * 0.32f + 140, VW, 80), t2, 54, A(Color.white, a), A(Ink, a), TextAnchor.MiddleCenter, Head);
                 if (banner > 0.9f) TxtO(new Rect(0, VH * 0.32f + 230, VW, 70), "READY?", 44, A(th.accent, a), A(Ink, a), TextAnchor.MiddleCenter, Head);
+                string hint = Hazard.Hint(s.hazard);
+                if (s.boss) hint = BossHint(s.stage);
+                if (hint.Length > 0) TxtO(new Rect(0, VH * 0.32f + 310, VW, 60), hint, 36, A(Color.white, a), A(Ink, a), TextAnchor.MiddleCenter, Body);
             }
 
             if (partnerGone) { Overlay("YOUR MATE LEFT", "The game can't go on without them.", "MENU", null, () => LeaveGame(), null); return; }
@@ -767,7 +811,9 @@ namespace BalloonSiege
         {
             float top = safeTop;
             var bar = new Rect(0, 0, VW, HudH + top);
-            Box(bar, A(th.style == Theme.Neon ? Color.black : th.outline, 0.82f), 0);
+            Box(bar, A(th.style == Theme.Neon ? Color.black : th.outline, 0.72f), 0);
+            GUI.DrawTexture(new Rect(0, 0, VW, (HudH + top) * 0.55f), gloss, ScaleMode.StretchToFill, true, 0f, new Color(1f, 1f, 1f, 0.35f), 0f, 0f);
+            Box(new Rect(0, bar.yMax - 2, VW, 2), A(th.accent, 0.45f), 0);
             if (th.style == Theme.Neon) Box(new Rect(0, bar.yMax - 2, VW, 2), A(th.accent, 0.7f), 0);
             var hf = Head;
             float y = top + 4f, h = HudH - 8f;
@@ -778,14 +824,21 @@ namespace BalloonSiege
             Txt(new Rect(lx, y, 520, h * 0.55f), sc1, Fit(sc1, hf, 30, 420), Color.Lerp(p1c, Color.white, 0.35f), TextAnchor.MiddleLeft, hf);
             for (int i = 0; i < Mathf.Min(s.lives, 5); i++) Tex(new Rect(lx + i * 38, y + h * 0.58f, 32, 30), heartTex, new Color(1f, 0.35f, 0.45f));
             float wx = lx + 210f;
-            string wn = WeaponLabel(s.pl[me]);
-            if (wn.Length > 0) Txt(new Rect(wx, y + h * 0.55f, 260, h * 0.45f), wn, 22, th.accent, TextAnchor.MiddleLeft, Body);
+            // weapon icons (the combo weapon too) and the shield
+            var mp = s.pl[me];
+            float ix = wx;
+            int wi = ItemOfWeapon(mp.weapon);
+            if (wi >= 0) { Badge(new Rect(ix, y + h * 0.5f, 42, 42), wi, ItemColour(wi)); ix += 48f; }
+            if (mp.comboT > 0f && ItemOfWeapon(mp.weapon2) >= 0) { Txt(new Rect(ix - 4, y + h * 0.5f, 20, 42), "+", 26, th.accent, TextAnchor.MiddleCenter, Head); ix += 18f; Badge(new Rect(ix, y + h * 0.5f, 42, 42), ItemOfWeapon(mp.weapon2), ItemColour(ItemOfWeapon(mp.weapon2))); ix += 48f; }
+            if (mp.shield) { Badge(new Rect(ix, y + h * 0.5f, 42, 42), Item.Shield, ItemColour(Item.Shield)); ix += 48f; }
+            if (mp.magnetT > 0f) { Badge(new Rect(ix, y + h * 0.5f, 42, 42), Item.Magnet, ItemColour(Item.Magnet), Mathf.Repeat(Time.time * 4f, 1f) < 0.4f && mp.magnetT < 2f ? 0.4f : 1f); }
 
             // middle: stage and time
             string st = s.boss ? s.bossName.ToUpper() : "STAGE " + s.stage + " · " + Stages.Title(s.stage).ToUpper();
             Txt(new Rect(VW * 0.5f - 400, y, 800, h * 0.5f), st, Fit(st, hf, 26, 700), Color.white, TextAnchor.MiddleCenter, hf);
             int tl = Mathf.CeilToInt(s.timeLeft);
             Color tcol = tl <= 15 && Mathf.Repeat(Time.time * 2f, 1f) < 0.6f ? new Color(1f, 0.35f, 0.35f) : s.freezeT > 0f ? new Color(0.6f, 0.9f, 1f) : Color.white;
+            if (tl <= 10 && s.freezeT <= 0f && !s.cleared) tcol = Color.Lerp(new Color(1f, 0.3f, 0.3f), Color.white, 0.5f + 0.5f * Mathf.Cos(Time.time * Mathf.PI * 2f));
             if (s.boss)
             {
                 Balloon bb = null; foreach (var b in s.balloons) if (b.kind == Kind.Boss) bb = b;
@@ -809,6 +862,7 @@ namespace BalloonSiege
                 if (s.pl[1 - me].downT > 0f) w2 = "DOWN! " + Mathf.CeilToInt(s.pl[1 - me].downT);
                 Txt(new Rect(rx - 640, y + h * 0.55f, 530, h * 0.45f), w2, 22, s.pl[1 - me].downT > 0f ? new Color(1f, 0.5f, 0.5f) : A(Color.white, 0.75f), TextAnchor.MiddleRight, Body);
             }
+            HudMore(s);
             if (Overlay2) GuestMenu();
         }
 
@@ -821,7 +875,8 @@ namespace BalloonSiege
 
         static string WeaponLabel(Player p)
         {
-            string w = p.weapon == Weapon.Double ? "DOUBLE" : p.weapon == Weapon.Sticky ? "STICKY" : p.weapon == Weapon.Vulcan ? "VULCAN" : "";
+            string w = p.weapon == Weapon.Wire ? "" : Weapon.Name(p.weapon).ToUpper().Replace(" WIRE", "").Replace(" GUN", "");
+            if (p.comboT > 0f && p.weapon2 != Weapon.Wire) w += " + " + Weapon.Name(p.weapon2).ToUpper().Replace(" WIRE", "").Replace(" GUN", "");
             if (p.shield) w = w.Length > 0 ? w + " + SHIELD" : "SHIELD";
             return w;
         }
@@ -892,14 +947,36 @@ namespace BalloonSiege
             int stars = clearStars;
             for (int q = 0; q < 3; q++)
             {
-                float k = Mathf.Clamp01((s.clearT - 1.9f - q * 0.25f) * 4f);
-                float sz = 96f * (q < stars ? 0.6f + 0.4f * k : 1f);
-                var sr = new Rect(r.center.x - 160 + q * 160 - sz * 0.5f, r.y + 175 - sz * 0.5f, sz, sz);
-                Tex(sr, starTex, q < stars && k > 0f ? new Color(1f, 0.8f, 0.2f) : A(tc, 0.2f));
+                // empty slots, then each earned star flies in from below with a spin and lands with a bounce
+                var slot = new Vector2(r.center.x - 160 + q * 160, r.y + 175);
+                Tex(new Rect(slot.x - 48, slot.y - 48, 96, 96), starTex, A(tc, 0.2f));
+                if (q >= stars) continue;
+                float k = Mathf.Clamp01((s.clearT - 1.9f - q * 0.3f) / 0.45f);
+                if (k <= 0f) continue;
+                float e = 1f - (1f - k) * (1f - k);
+                var from = new Vector2(VW * 0.5f, VH + 80f);
+                var p = Vector2.Lerp(from, slot, e) + new Vector2(0f, -Mathf.Sin(k * Mathf.PI) * 160f);
+                float sz = 96f * (k < 1f ? 0.7f + 0.3f * e : 1f + 0.18f * Mathf.Max(0f, 1f - (s.clearT - 1.9f - q * 0.3f - 0.45f) * 5f));
+                var m = GUI.matrix;
+                if (k < 1f) GUIUtility.RotateAroundPivot((1f - e) * 360f, p * gs);
+                Tex(new Rect(p.x - sz * 0.5f, p.y - sz * 0.5f, sz, sz), starTex, new Color(1f, 0.8f, 0.2f));
+                GUI.matrix = m;
+            }
+            // coins fly from the panel to the gold counter while the gold counts up
+            GoldChip(R0, safeTop + HudH + 24f);
+            for (int q = 0; q < 8; q++)
+            {
+                float k = Mathf.Clamp01((s.clearT - 2.2f - q * 0.1f) / 0.6f);
+                if (k <= 0f || k >= 1f) continue;
+                var from = new Vector2(r.center.x + 120f, r.y + 262f);
+                var to = new Vector2(R0 - 60f, safeTop + HudH + 62f);
+                var p = Vector2.Lerp(from, to, k * k) + new Vector2(0f, -Mathf.Sin(k * Mathf.PI) * 120f);
+                Tex(new Rect(p.x - 18, p.y - 18, 36, 36), circleTex, new Color(1f, 0.8f, 0.25f));
+                Tex(new Rect(p.x - 8, p.y - 8, 16, 16), starTex, new Color(1f, 0.95f, 0.65f));
             }
             float cnt = Mathf.Clamp01((s.clearT - 2.2f) / 1.0f);
             cnt = 1f - (1f - cnt) * (1f - cnt);
-            int bonusNow = Mathf.RoundToInt(Mathf.CeilToInt(s.timeLeft) * 20 * cnt), goldNow = Mathf.RoundToInt((15 + 3 * s.stage) * (s.boss ? 2 : 1) * cnt);
+            int bonusNow = Mathf.RoundToInt(Mathf.CeilToInt(s.timeLeft) * 20 * cnt), goldNow = Mathf.RoundToInt((15 + 3 * s.stage) * (s.boss ? 2 : 1) * GoldMul * cnt);
             Txt(new Rect(r.x, r.y + 240, w, 46), "Time bonus " + bonusNow.ToString("N0") + "   ·   +" + goldNow + " gold", 30, tc);
             string sc = s.players > 1 ? "You " + s.pl[me].score.ToString("N0") + "  ·  " + PartnerName + " " + s.pl[1 - me].score.ToString("N0") : "Score " + s.pl[0].score.ToString("N0");
             Txt(new Rect(r.x, r.y + 290, w, 46), sc, 30, A(tc, 0.85f));
@@ -915,15 +992,25 @@ namespace BalloonSiege
                 if (Btn(new Rect(r.x + 30, by, w - 60, 100), "BACK TO THE MENU", 0, 36)) QuitToMenu();
                 return;
             }
-            if (Btn(new Rect(r.x + 30, by, bw, 100), "NEXT STAGE", 0, 36)) NextStage();
-            if (Btn(new Rect(r.x + 50 + bw, by, bw, 100), mode == Mode.Host ? "ROOM" : "MAP", 1, 34)) { if (mode == Mode.Solo) { screen = Scr.Map; pickForRoom = false; scroll = 0f; } else QuitToMenu(); }
+            if (Btn(new Rect(r.x + 30, by, bw, 100), "NEXT STAGE", 0, 36)) Wipe(NextStage);
+            if (Btn(new Rect(r.x + 50 + bw, by, bw, 100), mode == Mode.Host ? "ROOM" : "MAP", 1, 34))
+            {
+                if (mode == Mode.Solo)
+                {
+                    mapWalkFrom = s.stage; mapWalkT = 0f;
+                    Save.LastStage = Mathf.Min(s.stage + 1, Save.MaxStage);
+                    screen = Scr.Map; pickForRoom = false;
+                    scroll = Mathf.Max(0f, Stages.Place(Save.LastStage) * 166f - 150f);
+                }
+                else QuitToMenu();
+            }
         }
 
         void GameOverPanel(Sim s)
         {
             string sc = s.players > 1 ? "Team score " + s.Total.ToString("N0") : "Score " + s.pl[0].score.ToString("N0");
             if (mode == Mode.Guest) Overlay("GAME OVER", sc + " · waiting for " + PartnerName, "LEAVE", null, () => LeaveGame(), null);
-            else Overlay("GAME OVER", sc, "TRY AGAIN", "MENU", () => Retry(), () => QuitToMenu());
+            else Overlay("GAME OVER", sc, "TRY AGAIN", "MENU", () => Wipe(Retry), () => QuitToMenu());
         }
     }
 }

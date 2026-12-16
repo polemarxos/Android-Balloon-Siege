@@ -77,6 +77,15 @@ namespace BalloonSiege
         /// <summary>Make new rooms public (listed) or private (code only).</summary>
         public static bool PublicRooms { get => PlayerPrefs.GetInt("pubrooms", 1) == 1; set => PlayerPrefs.SetInt("pubrooms", value ? 1 : 0); }
 
+        /// <summary>0 easy, 1 normal, 2 arcade (one life, double gold).</summary>
+        public static int Difficulty { get => Mathf.Clamp(PlayerPrefs.GetInt("difficulty", 1), 0, 2); set => PlayerPrefs.SetInt("difficulty", Mathf.Clamp(value, 0, 2)); }
+        public static readonly string[] DifficultyNames = { "EASY", "NORMAL", "ARCADE" };
+        public static bool UpOn(string id) => PlayerPrefs.GetInt("upon_" + id, 1) == 1;
+        public static void SetUpOn(string id, bool on) => PlayerPrefs.SetInt("upon_" + id, on ? 1 : 0);
+        /// <summary>Graphics quality: 0 low, 1 medium, 2 high.</summary>
+        public static int Quality { get => Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2); set => PlayerPrefs.SetInt("quality", Mathf.Clamp(value, 0, 2)); }
+        public static int Music { get => PlayerPrefs.GetInt("music", 1); set => PlayerPrefs.SetInt("music", value); }
+
         public static void Flush() => PlayerPrefs.Save();
     }
 }

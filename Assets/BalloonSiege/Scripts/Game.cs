@@ -129,6 +129,8 @@ namespace BalloonSiege
 
         const float Fov = 30f, Pitch = 7f;
         public float camDist = 26f;
+        float camLean, camPunch;
+        void Punch(float k) { camPunch = Mathf.Max(camPunch, k); }
 
         /// <summary>A perspective camera under the top bar that always fits the play field (20 wide, ground to
         /// ceiling); wider screens see more of the 3D scenery at the sides.</summary>
@@ -143,7 +145,9 @@ namespace BalloonSiege
             safeBot = sa.y / gs;
             float top = screen == Scr.Play ? HudH + safeTop : 0f;
             float availH = Mathf.Max(100f, VH - top - safeBot);
-            cam.rect = new Rect(0f, safeBot / VH, 1f, availH / VH);
+            // the camera covers the whole screen (so the finishing effects see everything); its projection is
+            // shifted so the play field sits in the area under the top bar
+            cam.rect = new Rect(0f, 0f, 1f, 1f);
             cam.orthographic = false;
             cam.fieldOfView = Fov;
             cam.nearClipPlane = 0.5f; cam.farClipPlane = 400f;
@@ -158,7 +162,18 @@ namespace BalloonSiege
             var rot = Quaternion.Euler(Pitch, 0f, 0f);
             var target = new Vector3(offX, midY, 0f);
             var sh = shake > 0f ? Random.insideUnitCircle * shake : Vector2.zero;
-            var pos = target - rot * Vector3.forward * camDist;
+            // camera life: a gentle lean towards the hero and a short zoom punch on big moments
+            if (screen == Scr.Play && sim != null && !sim.cleared)
+            {
+                float want = Mathf.Clamp(sim.pl[me].x, -Sim.HalfW, Sim.HalfW) * 0.06f;
+                camLean = Mathf.Lerp(camLean, want, Time.unscaledDeltaTime * 1.5f);
+            }
+            else camLean = Mathf.Lerp(camLean, 0f, Time.unscaledDeltaTime * 2f);
+            camPunch = Mathf.MoveTowards(camPunch, 0f, Time.unscaledDeltaTime * 2.5f);
+            target.x += camLean;
+            rot = Quaternion.Euler(Pitch, camLean * 1.2f, 0f);
+            float dist = camDist * (1f - 0.045f * Mathf.Sin(Mathf.Clamp01(camPunch) * Mathf.PI));
+            var pos = target - rot * Vector3.forward * dist;
             if (screen == Scr.Play)
             {
                 // stage intro: the camera starts on the landmark and sweeps down to the stage
@@ -185,6 +200,14 @@ namespace BalloonSiege
             cam.transform.rotation = rot;
             cam.transform.position = pos + new Vector3(sh.x, sh.y, 0f);
             ppu = 1f / perPx;
+            // a taller view, shifted down to the area under the top bar
+            float full = Screen.height / gs;
+            float tanFull = tanV * full / availH;
+            float vfov = 2f * Mathf.Atan(tanFull) * Mathf.Rad2Deg;
+            var P = Matrix4x4.Perspective(vfov, (float)Screen.width / Mathf.Max(1, Screen.height), cam.nearClipPlane, cam.farClipPlane);
+            float centre = (safeBot + availH * 0.5f) / full * 2f - 1f;
+            P[1, 2] = -centre;
+            cam.projectionMatrix = P;
         }
 
         Vector2 WorldToGui(Vector2 w)
@@ -327,6 +350,7 @@ namespace BalloonSiege
             mode = Mode.Solo; me = 0;
             pcos = "";
             sim = new Sim();
+            SetupSim(sim, false);
             sim.Start(st, -1, 1);
             BeginPlay();
         }
@@ -338,9 +362,10 @@ namespace BalloonSiege
             int[] sc = { sim.pl[0].score, sim.pl[1].score };
             int[] wp = { sim.pl[0].weapon, sim.pl[1].weapon };
             if (!keep) { sim = new Sim(); if (!shots) Award(Achievements.Add("online")); }
+            SetupSim(sim, true);
             sim.Start(st, keep ? lives : -1, 2);
             if (keep) for (int i = 0; i < 2; i++) { sim.pl[i].score = sc[i]; sim.pl[i].weapon = wp[i]; }
-            net.Send("S|" + st);
+            net.Send("S|" + st + "|" + sim.difficulty);
             net.UpdateInfo(st);
             BeginPlay();
         }
@@ -359,6 +384,7 @@ namespace BalloonSiege
             stickFinger = fireFinger = -1;
             myTaps = 0; sentTaps = 0;
             for (int i = 0; i < 2; i++) sim.pl[i].fireTaps = sim.pl[i].tapsUsed = 0;
+            if (sim.boss) Sfx.I.Play("bossintro", 0.9f);
             if (!Save.SeenHelp && !shots) { Save.SeenHelp = true; Toast("Left thumb: move and climb · Right thumb: FIRE", 4f); }
         }
 
@@ -369,6 +395,7 @@ namespace BalloonSiege
             else
             {
                 int lives = sim.lives, sc = sim.pl[0].score, wp = sim.pl[0].weapon;
+                SetupSim(sim, false);
                 sim.Start(nx, lives, 1);
                 sim.pl[0].score = sc; sim.pl[0].weapon = wp;
                 BeginPlay();
@@ -408,6 +435,7 @@ namespace BalloonSiege
                 if (m == "joined") { Sfx.I.Play("pickup"); SendLook(); continue; }
                 if (m == "look") { pcos = net.partnerCos; continue; }
                 if (m.StartsWith("E|")) { Toast(PartnerName + ": " + m.Substring(2), 1.8f); continue; }
+                if (m.StartsWith("U|")) { int.TryParse(m.Substring(2), out partnerUp); if (mode == Mode.Host) sim.up[1] = partnerUp; continue; }
                 if (m == "left" || m == "lost")
                 {
                     if (screen == Scr.Play && mode == Mode.Host) { partnerGone = true; Sfx.I.Play("hurt"); }
@@ -432,12 +460,15 @@ namespace BalloonSiege
                 // joined phone
                 if (m.StartsWith("S|"))
                 {
-                    int st = int.Parse(m.Substring(2));
+                    var sp = m.Split('|');
+                    int st = int.Parse(sp[1]);
+                    hostDifficulty = sp.Length > 2 && int.TryParse(sp[2], out int hd) ? hd : 1;
                     if (screen != Scr.Play && !shots) Award(Achievements.Add("online"));
                     mode = Mode.Guest; me = 1;
                     int keepScore = sim.pl[1].score;
                     bool same = screen == Scr.Play;
                     sim = new Sim();
+                    SetupSim(sim, true);
                     sim.Start(st, -1, 2);
                     if (same) sim.pl[1].score = keepScore;
                     snapState = 0; snapPaused = false;
@@ -502,6 +533,7 @@ namespace BalloonSiege
                 sb.Append(e.seq).Append(',').Append(e.type).Append(',').Append(F(e.x)).Append(',').Append(F(e.y)).Append(',').Append(e.a).Append(',').Append(e.o);
             }
             sb.Append('|').Append(sim.stage);
+            HostSendMore(sb);
             net.Send(sb.ToString());
         }
 
@@ -617,6 +649,7 @@ namespace BalloonSiege
                     lastEvSeq = first ? maxSeq : Mathf.Max(lastEvSeq, maxSeq);
                 }
                 else if (first) lastEvSeq = 0;
+                if (p.Length > 14) ApplySnapshotMore(p[14]);
                 sim.cleared = snapState == 1; sim.over = snapState == 2;
                 sim.restartT = snapState == 3 ? 1f : 0f;
                 if (first) { lastMyScore = sim.pl[me].score; wasCleared = sim.cleared; }
@@ -655,7 +688,7 @@ namespace BalloonSiege
             bool mine = e.o == me;
             switch (e.type)
             {
-                case Ev.Shoot: Sfx.I.Play(e.o == 1 ? "vulcan" : "shoot", e.a == me ? 0.8f : 0.45f); HeroShot(e.a); break;
+                case Ev.Shoot: Sfx.I.Play(e.o == 1 ? "vulcan" : e.o == 2 ? "laser" : "shoot", e.a == me ? 0.8f : 0.45f); HeroShot(e.a); break;
                 case Ev.Pop:
                 {
                     int size = e.a % 8, kind = e.a / 8;
@@ -663,7 +696,9 @@ namespace BalloonSiege
                     Sfx.I.Play("pop", 0.9f, 1.25f - size * 0.14f + Random.Range(-0.04f, 0.04f));
                     Burst(pos, c, 10 + size * 5, EffectStyle(e.o));
                     Flash(pos, c, Sim.Radius[size] * 1.6f);
+                    if (Save.Quality > 0) { Sparks(pos, Color.Lerp(c, Color.white, 0.6f), 4 + size * 2, 4f + size); for (int q = 0; q < 1 + size; q++) particles.Add(new Part { p = pos + Random.insideUnitCircle * Sim.Radius[size] * 0.5f, v = Random.insideUnitCircle, life = 0f, max = 0.5f, size = Sim.Radius[size] * 0.5f, c = A(Color.Lerp(c, Color.white, 0.7f), 0.8f), style = 8 }); }
                     if (size >= 2) { Shake(0.08f); hitStop = 0.045f; }
+                    if (sim.chain >= 5) Punch(0.6f);
                     if (sim.balloons.Count == 0 && !sim.boss) { slowmo = 0.9f; Shake(0.15f); }
                     if (mine)
                     {
@@ -677,15 +712,21 @@ namespace BalloonSiege
                     Sfx.I.Play("coin", 0.5f, 1f + Mathf.Min(e.a, 12) * 0.05f);
                     if (mine) { Award(Achievements.Max("chain5", e.a)); Award(Achievements.Max("chain10", e.a)); }
                     break;
-                case Ev.BlockHit: Sfx.I.Play("block", 0.6f); Burst(pos, th.block, 4); break;
-                case Ev.BlockBreak: Sfx.I.Play("block", 1f, 0.8f); Burst(pos, th.block, 16); Shake(0.08f); break;
-                case Ev.Steel: Sfx.I.Play("steel", 0.5f); break;
+                case Ev.BlockHit: Sfx.I.Play("blockhit", 0.7f); Burst(pos, th.block, 6, 1); Sparks(pos, new Color(1f, 0.9f, 0.6f), 3, 3f); break;
+                case Ev.BlockBreak:
+                    Sfx.I.Play("block", 1f, 0.9f); Burst(pos, th.block, 20); Shake(0.1f);
+                    for (int q = 0; q < 4; q++) particles.Add(new Part { p = pos + new Vector2(Random.Range(-0.6f, 0.6f), 0f), v = new Vector2(Random.Range(-1f, 1f), 0.5f), life = 0f, max = 0.7f, size = 0.3f, c = A(Color.Lerp(th.block, Color.white, 0.5f), 0.9f), style = 8 });
+                    break;
+                case Ev.Steel: Sfx.I.Play("steel", 0.5f); Sparks(pos, new Color(1f, 0.85f, 0.4f), 6, 6f); break;
                 case Ev.ItemDrop: Sfx.I.Play("item", 0.6f); break;
                 case Ev.Pickup:
                 {
                     int who = e.o;
-                    Sfx.I.Play(e.a == Item.Coin ? "coin" : "pickup");
+                    Sfx.I.Play(e.a == Item.Coin ? (Random.value < 0.5f ? "coin" : "coin2") : Item.WeaponOf(e.a) >= 0 || e.a == Item.Magnet ? "powerup" : "pickup");
                     Burst(pos, Color.white, 10, 2);
+                    Sparks(pos, ItemColour(e.a), 8, 4f);
+                    HeroPick(who);
+                    if (who == me && screen == Scr.Play) FlyIcon(e.a, pos);
                     Popup(pos + new Vector2(0, 0.6f), e.a == Item.Fruit ? "Bonus!" : Item.Name(e.a), Color.white, 1.1f);
                     if (who == me)
                     {
@@ -708,12 +749,12 @@ namespace BalloonSiege
                     break;
                 case Ev.ShieldBreak: Sfx.I.Play("shield"); Burst(pos, new Color(0.6f, 0.9f, 1f), 16, 5); Shake(0.1f); if (e.a == me) Haptics.Pulse(30); break;
                 case Ev.Hurt:
-                    Sfx.I.Play("hurt"); Shake(0.3f); Burst(pos, Color.white, 14, 2);
+                    Sfx.I.Play("hurt"); Shake(0.3f); Burst(pos, Color.white, 14, 2); HeroHit(e.a);
                     if (e.a == me) Haptics.Pulse(80);
                     if (mode != Mode.Solo) Toast(e.a == me ? "You're down! Wait for " + PartnerName : PartnerName + " is down! Touch them to help", 2.2f);
                     break;
                 case Ev.Revive:
-                    Sfx.I.Play("revive"); Burst(pos, th.accent, 16, 2);
+                    Sfx.I.Play("revive"); Burst(pos, th.accent, 16, 2); HeroHighFive(e.a, e.o);
                     Toast(e.o == me ? "You saved " + PartnerName + "!" : PartnerName + " saved you!", 1.8f);
                     if (e.o == me) Award(Achievements.Add("revives"));
                     break;
@@ -724,12 +765,12 @@ namespace BalloonSiege
                     break;
                 case Ev.TimeLow: Sfx.I.Play("tick"); Toast("Hurry up!", 1.2f); break;
                 case Ev.BossHit:
-                    Sfx.I.Play("boss"); Shake(0.12f); Flash(pos, Color.white, 2.4f);
+                    Sfx.I.Play("boss"); Shake(0.12f); Flash(pos, Color.white, 2.4f); Punch(1f);
                     Burst(pos, th.Balloon(3, Kind.Boss), 10, EffectStyle(e.o));
                     break;
                 case Ev.BossDown:
                     Sfx.I.Play("bossdown"); Shake(0.4f); Haptics.Pulse(60); slowmo = 1.2f;
-                    Burst(pos, th.Balloon(3, Kind.Boss), 50, 6); Flash(pos, Color.white, 4f);
+                    Burst(pos, th.Balloon(3, Kind.Boss), 50, 6); Flash(pos, Color.white, 4f); Sparks(pos, Color.white, 30, 9f); Punch(1f);
                     Toast(sim.bossName + " is popped!", 2.4f);
                     if (!shots)
                     {
@@ -739,6 +780,7 @@ namespace BalloonSiege
                     break;
                 case Ev.Clear: Sfx.I.Play("clear"); break;
                 case Ev.Over: Sfx.I.Play("over"); break;
+                default: OnEventMore(e, pos); break;
             }
         }
 
@@ -767,7 +809,7 @@ namespace BalloonSiege
         void GiveGold(int g)
         {
             if (shots || g <= 0) return;
-            Save.Gold += g;
+            Save.Gold += Mathf.RoundToInt(g * GoldMul);
         }
 
         int clearGold, clearStars;
@@ -797,7 +839,7 @@ namespace BalloonSiege
             foreach (var a in got)
             {
                 Toast("Award: " + a.name + "  +" + a.gold + " gold", 2.6f);
-                Sfx.I.Play("pickup", 1f, 1.2f);
+                Sfx.I.Play("award", 1f);
             }
         }
 
@@ -808,6 +850,7 @@ namespace BalloonSiege
         {
             if (!net.Active) return;
             net.Send("C|" + Cos.Mine());
+            net.Send("U|" + Upg.Bits());
         }
 
         /// <summary>The cosmetic of a player: mine from the shop, the mate's from what they sent.</summary>
@@ -850,6 +893,10 @@ namespace BalloonSiege
         {
             for (int i = toasts.Count - 1; i >= 0; i--) { toasts[i].t += dt; if (toasts[i].t > toasts[i].len) toasts.RemoveAt(i); }
             if (banner > 0f) banner -= dt;
+            MusicTick();
+            WipeTick(dt);
+            if (sim != null) chainShow = mode == Mode.Guest ? Mathf.Max(0f, chainShow - dt) : sim.chainT;
+            for (int i = 0; i < springKick.Length; i++) springKick[i] = Mathf.Max(0f, springKick[i] - dt);
             for (int i = popups.Count - 1; i >= 0; i--) { var q = popups[i]; q.t += dt; if (q.t > q.len) popups.RemoveAt(i); }
         }
         float banner;
@@ -880,6 +927,26 @@ namespace BalloonSiege
                     life = 0f, max = Random.Range(0.4f, 0.85f) * (style == 6 ? 1.4f : 1f), size = Random.Range(0.06f, 0.14f),
                     rot = Random.Range(0f, 360f), spin = Random.Range(-500f, 500f), c = col, style = style,
                 });
+            }
+        }
+
+        /// <summary>Soft puffs of dust at the feet.</summary>
+        void Dust(Vector2 at, int n)
+        {
+            if (Save.Quality == 0 && n < 3) return;
+            var c = Neon ? new Color(0.6f, 0.5f, 0.9f) : Color.Lerp(th.groundTop, Color.white, 0.55f);
+            for (int i = 0; i < n && particles.Count < 500; i++)
+                particles.Add(new Part { p = at + new Vector2(Random.Range(-0.2f, 0.2f), 0.08f), v = new Vector2(Random.Range(-1.2f, 1.2f), Random.Range(0.2f, 0.8f)), z = Random.Range(-0.3f, 0.3f),
+                                         life = 0f, max = Random.Range(0.35f, 0.6f), size = Random.Range(0.08f, 0.14f), c = c, style = 8 });
+        }
+
+        /// <summary>Soft glowing sparks.</summary>
+        void Sparks(Vector2 at, Color c, int n, float speed = 5f)
+        {
+            for (int i = 0; i < n && particles.Count < 500; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                particles.Add(new Part { p = at, v = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Random.Range(speed * 0.4f, speed), life = 0f, max = Random.Range(0.25f, 0.5f), size = Random.Range(0.08f, 0.16f), c = c, style = 9 });
             }
         }
 

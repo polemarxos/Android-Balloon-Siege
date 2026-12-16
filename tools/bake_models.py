@@ -345,6 +345,21 @@ STATIC = {
                   "character-ghost", "crypt-small", "rocks", "trunk", "column-large", "fire-basket", "urn-round"],
     "food": ["apple", "banana", "cherries", "grapes", "orange", "pear", "pineapple", "strawberry", "watermelon", "lemon", "coconut",
              "egg", "carrot", "cupcake", "donut-sprinkles", "lollypop", "ice-cream", "popsicle", "dim-sum", "rice-ball", "cookie", "cake"],
+    # landmarks and places
+    "castle": ["wall", "wall-narrow", "wall-half", "tower-square", "tower-square-base", "tower-square-mid", "tower-square-top", "tower-square-top-roof",
+               "tower-hexagon-base", "tower-hexagon-mid", "tower-hexagon-top", "tower-hexagon-roof", "tower-base", "tower-top", "gate",
+               "flag", "flag-pennant", "flag-wide", "tree-large", "tree-small", "rocks-large", "rocks-small", "siege-catapult", "stairs-stone"],
+    "pirate": ["ship-large", "ship-medium", "ship-small", "ship-pirate-small", "boat-row-small", "boat-row-large", "palm-detailed-straight",
+               "palm-detailed-bend", "palm-straight", "rocks-sand-a", "rocks-sand-b", "rocks-a", "patch-sand", "patch-grass-foliage",
+               "structure-platform-dock", "barrel", "crate", "chest", "flag-pennant", "tower-complete-small", "grass-plant"],
+    "city": ["building-a", "building-b", "building-c", "building-d", "building-e", "building-f", "building-g", "building-h", "building-i",
+             "building-j", "building-k", "building-l", "building-m", "building-n", "building-skyscraper-a", "building-skyscraper-b",
+             "building-skyscraper-c", "building-skyscraper-d", "building-skyscraper-e", "low-detail-building-a", "low-detail-building-c",
+             "low-detail-building-e", "low-detail-building-g", "low-detail-building-wide-a", "detail-awning", "detail-parasol-a"],
+    "suburb": ["building-type-a", "building-type-b", "building-type-c", "building-type-d", "building-type-e", "building-type-f",
+               "building-type-g", "building-type-h", "building-type-k", "building-type-m", "tree-large", "tree-small", "fence", "planter"],
+    "town": ["windmill", "fountain-round-detail", "stall", "stall-red", "cart", "lantern", "tree", "tree-crooked", "hedge-large", "hedge",
+             "pillar-stone", "banner-green", "banner-red", "rock-large", "watermill-wide", "fence"],
 }
 
 CHARACTERS = ["character-male-e", "character-female-b"]
@@ -353,7 +368,9 @@ CHARACTERS = ["character-male-e", "character-female-b"]
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "/tmp/dl"
     kits = {"nature": "nature/Models/GLTF format", "holiday": "holiday/Models/GLB format", "graveyard": "graveyard/Models/GLB format",
-            "food": "food/Models/GLB format", "mini": "mini/Models/GLB format"}
+            "food": "food/Models/GLB format", "mini": "mini/Models/GLB format",
+            "castle": "castle/Models/GLB format", "pirate": "pirate/Models/GLB format", "city": "city/Models/GLB format",
+            "suburb": "suburb/Models/GLB format", "town": "town/Models/GLB format"}
     for c in CHARACTERS:
         print("character", c)
         bake_character(os.path.join(root, kits["mini"], c + ".glb"), c, CHAR_CLIPS)

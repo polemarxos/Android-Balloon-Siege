@@ -30,6 +30,8 @@ namespace BalloonSiege
         }
         public Mat Glow(float e) { var m = this; m.b.x = e; return m; }
         public Mat Rim(float r, float tint) { var m = this; m.a.z = r; m.b.y = tint; return m; }
+        /// <summary>0..1: sways in the wind (plants, weighted by height); 2: water with waves.</summary>
+        public Mat Special(float w) { var m = this; m.b.w = w; return m; }
     }
 
     public static class Prims
@@ -240,10 +242,20 @@ namespace BalloonSiege
                 v.Add(m.MultiplyPoint3x4(p.v[i]));
                 n.Add(nm.MultiplyVector(p.n[i]).normalized);
                 c.Add(p.c != null ? p.c[i] * col : colour != null ? colour(p.v[i]) : col);
-                m1.Add(mat.a); m2.Add(mat.b);
+                m1.Add(mat.a);
+                if (mat.b.w > 0f && mat.b.w <= 1f)
+                {
+                    var mb = mat.b;
+                    mb.w = Mathf.Max(0.0001f, mat.b.w * Mathf.Clamp01((p.v[i].y - swayY.x) / Mathf.Max(1e-4f, swayY.y - swayY.x)));
+                    m2.Add(mb);
+                }
+                else m2.Add(mat.b);
             }
             for (int i = 0; i < p.t.Length; i++) t.Add(b + p.t[i]);
         }
+
+        /// <summary>For swaying plants: the height range (in the shape's own space) from still to swaying fully.</summary>
+        public Vector2 swayY = new Vector2(0f, 1f);
 
         /// <summary>The same shape pushed out along its normals by w, in one colour (cartoon outlines).</summary>
         public void AddHull(Prim p, Matrix4x4 m, float w, Color col)

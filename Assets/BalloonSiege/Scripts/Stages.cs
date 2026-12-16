@@ -5,7 +5,7 @@ namespace BalloonSiege
 {
     public class StageDef
     {
-        public struct BlockDef { public Vector2 c, h; public bool steel; public int hp; }
+        public struct BlockDef { public Vector2 c, h; public bool steel; public int hp; public int moveAxis; public float amp, period, phase; }
         public struct BalloonDef { public Vector2 p; public int size, kind, dir; }
         public readonly List<BlockDef> blocks = new List<BlockDef>();
         public readonly List<Ladder> ladders = new List<Ladder>();
@@ -15,6 +15,10 @@ namespace BalloonSiege
         public int bossHp;
         public string bossName = "";
         public int loc;
+        public int hazard;
+        public readonly List<float> sand = new List<float>();      // pairs: from x, to x
+        public readonly List<float> belts = new List<float>();     // triples: from x, to x, direction
+        public readonly List<float> springs = new List<float>();   // centres
     }
 
     /// <summary>
@@ -47,6 +51,32 @@ namespace BalloonSiege
 
         static void AddBlock(StageDef d, float x, float y, float hw, float hh, bool steel, int hp = 1)
             => d.blocks.Add(new StageDef.BlockDef { c = new Vector2(x, y), h = new Vector2(hw, hh), steel = steel, hp = hp });
+
+        /// <summary>Platforms without a ladder move (New York sideways, Venice up and down); a stage with none gets two.</summary>
+        static void MakeMoving(StageDef d, int axis, System.Random r)
+        {
+            int moved = 0;
+            for (int i = 0; i < d.blocks.Count; i++)
+            {
+                var b = d.blocks[i];
+                bool ladder = false;
+                foreach (var l in d.ladders) if (Mathf.Abs(l.x - b.c.x) < b.h.x + 0.6f && Mathf.Abs(l.y1 - (b.c.y + b.h.y)) < 0.3f) ladder = true;
+                if (ladder || b.c.y < 2.4f) continue;
+                b.moveAxis = axis;
+                if (axis == 1) b.amp = Mathf.Max(0f, Mathf.Min(2.2f, Sim.HalfW - 0.3f - (Mathf.Abs(b.c.x) + b.h.x)));
+                else b.amp = 0.55f;
+                b.period = axis == 1 ? 6f : 3.6f;
+                b.phase = moved * 0.37f;
+                if (b.amp < 0.3f) continue;
+                d.blocks[i] = b;
+                moved++;
+            }
+            if (moved == 0)
+            {
+                d.blocks.Add(new StageDef.BlockDef { c = new Vector2(-4.2f, 3.6f), h = new Vector2(1.5f, 0.32f), steel = true, hp = 1, moveAxis = axis, amp = axis == 1 ? 2.2f : 0.55f, period = axis == 1 ? 6f : 3.6f, phase = 0f });
+                d.blocks.Add(new StageDef.BlockDef { c = new Vector2(4.2f, 3.6f), h = new Vector2(1.5f, 0.32f), steel = true, hp = 1, moveAxis = axis, amp = axis == 1 ? 2.2f : 0.55f, period = axis == 1 ? 6f : 3.6f, phase = 0.5f });
+            }
+        }
 
         static void AddLadder(StageDef d, float x, float top) => d.ladders.Add(new Ladder { x = x, y0 = 0f, y1 = top });
 
@@ -98,6 +128,32 @@ namespace BalloonSiege
                     break;
                 case 7: // two pillars of breakables
                     for (int i = 0; i < 3; i++) { AddBlock(d, -4.2f, 2.9f + i * 0.66f, 0.5f, BH, false); AddBlock(d, 4.2f, 2.9f + i * 0.66f, 0.5f, BH, false); }
+                    break;
+            }
+
+            // what the place adds
+            d.hazard = Hazard.ByPlace[d.loc];
+            switch (d.hazard)
+            {
+                case Hazard.Sand:
+                    {
+                        float a = 3.2f + (float)r.NextDouble() * 1.5f;
+                        d.sand.AddRange(new[] { -a - 3f, -a, a, a + 3f });
+                        break;
+                    }
+                case Hazard.Springs:
+                    d.springs.AddRange(new[] { -7.4f, 7.4f });
+                    if (n % 5 >= 3) d.springs.Add(0f);
+                    break;
+                case Hazard.Conveyor:
+                    {
+                        int dir = n % 2 == 0 ? 1 : -1;
+                        d.belts.AddRange(new[] { -9.6f, -2.2f, (float)dir, 2.2f, 9.6f, (float)dir });
+                        break;
+                    }
+                case Hazard.Moving:
+                case Hazard.Bob:
+                    MakeMoving(d, d.hazard == Hazard.Moving ? 1 : 2, r);
                     break;
             }
 
