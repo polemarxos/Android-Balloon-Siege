@@ -841,10 +841,12 @@ namespace BalloonSiege
             if (tl <= 10 && s.freezeT <= 0f && !s.cleared) tcol = Color.Lerp(new Color(1f, 0.3f, 0.3f), Color.white, 0.5f + 0.5f * Mathf.Cos(Time.time * Mathf.PI * 2f));
             if (s.boss)
             {
-                Balloon bb = null; foreach (var b in s.balloons) if (b.kind == Kind.Boss) bb = b;
+                // the boss health (both halves once Count Inflato has split)
+                int hp = 0, max = 0;
+                foreach (var b in s.balloons) if (b.kind == Kind.Boss) { hp += b.hp; max += b.maxHp; }
                 var hb = new Rect(VW * 0.5f - 260, y + h * 0.56f, 520, 26);
                 Box(hb, A(Color.white, 0.2f), 13);
-                if (bb != null) Box(new Rect(hb.x, hb.y, Mathf.Max(26f, hb.width * bb.hp / Mathf.Max(1f, bb.maxHp)), hb.height), new Color(1f, 0.35f, 0.5f), 13);
+                if (max > 0) Box(new Rect(hb.x, hb.y, Mathf.Max(26f, hb.width * hp / Mathf.Max(1f, max)), hb.height), new Color(1f, 0.35f, 0.5f), 13);
                 Txt(new Rect(hb.xMax + 14, y + h * 0.5f, 120, h * 0.5f), "TIME " + tl, 22, tcol, TextAnchor.MiddleLeft, hf);
             }
             else Txt(new Rect(VW * 0.5f - 300, y + h * 0.5f, 600, h * 0.5f), "TIME " + tl.ToString("000"), 28, tcol, TextAnchor.MiddleCenter, hf);
