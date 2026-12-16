@@ -59,6 +59,12 @@ jobs:
           key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: Library-Android-
 
+      - name: Get the Unity image (from a mirror if Docker Hub is down)
+        run: |
+          IMG=unityci/editor:ubuntu-6000.0.73f1-android-3
+          for i in 1 2 3; do docker pull -q "$IMG" && exit 0; sleep 15; done
+          docker pull -q "mirror.gcr.io/$IMG" && docker tag "mirror.gcr.io/$IMG" "$IMG"
+
       - name: Build APK
         uses: game-ci/unity-builder@v4
         env:
@@ -146,6 +152,12 @@ jobs:
           path: Library
           key: Library-Linux-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: Library-Linux-
+
+      - name: Get the Unity image (from a mirror if Docker Hub is down)
+        run: |
+          IMG=unityci/editor:ubuntu-6000.0.73f1-linux-il2cpp-3
+          for i in 1 2 3; do docker pull -q "$IMG" && exit 0; sleep 15; done
+          docker pull -q "mirror.gcr.io/$IMG" && docker tag "mirror.gcr.io/$IMG" "$IMG"
 
       - name: Build desktop copy
         uses: game-ci/unity-builder@v4
