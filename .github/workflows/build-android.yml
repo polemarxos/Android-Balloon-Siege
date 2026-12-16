@@ -36,6 +36,22 @@ jobs:
         id: ver
         run: echo "name=$(tr -d ' \r\n' < version.txt)" >> "$GITHUB_OUTPUT"
 
+      # The signing key's alias is read from the keystore itself, so any alias works.
+      - name: Signing key alias
+        id: key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          A=""
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/ks.jks"
+            A=$(keytool -list -keystore "$RUNNER_TEMP/ks.jks" -storepass "$PASS" 2>/dev/null | grep -i "PrivateKeyEntry" | head -1 | cut -d, -f1 | xargs)
+            rm -f "$RUNNER_TEMP/ks.jks"
+            echo "Key alias found: ${A:-none}"
+          fi
+          echo "alias=${A:-balloonsiege}" >> "$GITHUB_OUTPUT"
+
       - name: Cache Unity Library
         uses: actions/cache@v4
         with:
@@ -61,7 +77,7 @@ jobs:
           androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'balloonsiege.keystore' || '' }}
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'balloonsiege' || '' }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && steps.key.outputs.alias || '' }}
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           versioning: None
 
