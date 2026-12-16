@@ -72,10 +72,10 @@ namespace BalloonSiege
         }
 
         // ------------------------------------------------------------------ materials per look
-        Mat MatBalloon => Px ? new Mat(0.25f, 0.25f, 0.12f, 0f) : Neon ? new Mat(0.85f, 1.1f, 2.6f, 0f, 0.3f, 1f) : new Mat(0.7f, 0.85f, 0.35f, 0.85f, 0.04f);
+        Mat MatBalloon => Px ? new Mat(0.25f, 0.25f, 0.12f, 0f) : Neon ? new Mat(0.85f, 1.1f, 3.4f, 0f, 1.3f, 1f) : new Mat(0.7f, 0.85f, 0.35f, 0.85f, 0.04f);
         Mat MatPlastic => Px ? new Mat(0.1f, 0.08f, 0.05f, 0f) : Neon ? new Mat(0.8f, 0.9f, 1.2f, 0f, 0.05f, 1f) : new Mat(0.45f, 0.45f, 0.25f, 0.8f);
         Mat MatMetal => Neon ? new Mat(0.9f, 1.2f, 1.4f, 0f, 0.05f, 1f) : new Mat(0.85f, 1.3f, 0.45f, Px ? 0f : 0.5f);
-        Mat MatCloth => Px ? new Mat(0.05f, 0.05f, 0.05f, 0f) : Neon ? new Mat(0.4f, 0.4f, 1.6f, 0f, 0.25f, 1f) : new Mat(0.2f, 0.15f, 0.25f, 0.85f);
+        Mat MatCloth => Px ? new Mat(0.05f, 0.05f, 0.05f, 0f) : Neon ? new Mat(0.4f, 0.4f, 2.6f, 0f, 0.9f, 1f) : new Mat(0.2f, 0.15f, 0.25f, 0.85f);
         Mat MatStone => Px ? new Mat(0.05f, 0.03f, 0f, 0f) : Neon ? new Mat(0.6f, 0.5f, 2.2f, 0f, 0.35f, 1f) : new Mat(0.2f, 0.12f, 0.12f, 0.6f);
         Mat MatGlow(float e) => new Mat(0.5f, 0.4f, 0.3f, 0f, e);
         Mat MatGlass => new Mat(0.9f, 1.4f, 0.6f, 0f, 0.05f, 0f, 0.65f);
@@ -84,7 +84,7 @@ namespace BalloonSiege
         float HullW => Toonish ? 0.045f : 0f;
 
         /// <summary>A neon body: dark, with its colour glowing at the edges.</summary>
-        Color Tone(Color c) => Neon ? Color.Lerp(Color.black, c, 0.28f) : c;
+        Color Tone(Color c) => Neon ? Color.Lerp(Color.black, c, 0.38f) : c;
 
         // ------------------------------------------------------------------ light, haze, sky
         void ApplyLighting(int place)
@@ -114,9 +114,9 @@ namespace BalloonSiege
                 float k = (place % 5) / 4f;
                 sun.transform.rotation = E(40f + (1f - k) * 12f, 34f - k * 10f, 0f);
                 sun.color = Color.Lerp(new Color(1f, 0.97f, 0.9f), new Color(1f, 0.82f, 0.62f), k * (th.fest == Fest.None ? 1f : 0.3f));
-                sun.intensity = 1.0f;
-                sun.shadowStrength = Px ? 0.55f : 0.45f;
-                RenderSettings.ambientLight = Color.Lerp(th.Sky(true, place), Color.white, 0.45f) * 0.62f;
+                sun.intensity = Px ? 0.9f : 0.78f;
+                sun.shadowStrength = Px ? 0.55f : 0.5f;
+                RenderSettings.ambientLight = Color.Lerp(th.Sky(true, place), Color.white, 0.3f) * (Px ? 0.5f : 0.4f);
             }
             var sh = new UnityEngine.Rendering.SphericalHarmonicsL2();
             sh.AddAmbientLight(RenderSettings.ambientLight);
@@ -126,8 +126,9 @@ namespace BalloonSiege
         void SetFog(int place)
         {
             var fc = th.Sky(false, place);
-            Shader.SetGlobalColor("_SiegeFog", new Color(fc.r, fc.g, fc.b, Neon ? 0.85f : th.night ? 0.7f : 0.62f));
-            Shader.SetGlobalVector("_SiegeFogRange", new Vector4(camDist + 3f, camDist + 70f, 0f, 0f));
+            if (!th.night && !Neon) fc = Color.Lerp(fc, th.Sky(true, place), 0.35f);
+            Shader.SetGlobalColor("_SiegeFog", new Color(fc.r, fc.g, fc.b, Neon ? 0.85f : th.night ? 0.7f : 0.5f));
+            Shader.SetGlobalVector("_SiegeFogRange", new Vector4(camDist + 6f, camDist + 80f, 0f, 0f));
         }
 
         void Sky(int place)
@@ -296,7 +297,7 @@ namespace BalloonSiege
             var m = b.kind == Kind.Boss ? BossModel(b.hitFlash > 0f) : BalloonModel(b.size, b.kind);
             DrawModel(m, pos, rot, V3(sx, sy, sx));
 
-            if (Neon) { draw.z = r * 0.8f; draw.Soft(b.p, V(r * 2.1f, r * 2.1f), A(th.Balloon(b.size, b.kind), 0.32f)); }
+            if (Neon) { draw.z = r * 0.8f; draw.Soft(b.p, V(r * 2.4f, r * 2.4f), A(th.Balloon(b.size, b.kind), 0.45f)); }
             if (frozen && b.kind != Kind.Ice) dynGlass.Add(Ball, M(pos, V3(r * 1.06f, r * 1.06f, r * 1.06f)), new Color(0.75f, 0.92f, 1f, 0.3f), MatGlass);
             if (b.kind == Kind.Boss && b.hitFlash > 0f) dynGlass.Add(Prims.Sphere, M(pos, V3(r * 1.03f, r * 1.03f, r * 1.03f)), new Color(1, 1, 1, 0.45f), MatGlow(1f));
             switch (b.kind)
@@ -748,7 +749,7 @@ namespace BalloonSiege
             scene.Add(Prims.Cube, M(V3(0, -0.55f, 45f), V3(160f, 0.5f, 45f)), Color.Lerp(g, th.far, 0.35f), mat);
             // the arena: a slab with a top of strips (tiles in the pixel look)
             scene.Add(Prims.Cube, M(V3(0, -0.9f, 0.6f), V3(60f, 0.78f, 6.6f)), g, mat);
-            var top2 = Color.Lerp(top, g, th.fest == Fest.Christmas || th.fest == Fest.Summer ? 0.12f : 0.35f);
+            var top2 = Color.Lerp(top, g, th.fest == Fest.Christmas || th.fest == Fest.Summer ? 0.12f : Px ? 0.35f : 0.8f);
             for (int i = -30; i < 30; i++)
             {
                 if (Px)
@@ -962,7 +963,7 @@ namespace BalloonSiege
                     LM(Prims.Sphere, 4.8f, 0f, 2.6f, 5.2f, 2.6f, 3f);
                     LM(Prims.Sphere, -1.2f, 0f, 2.2f, 3.4f, 2.2f, 1f);
                     LM(Prims.Sphere, -7f, 0f, 3.2f, 2.0f, 2.6f, 0f);
-                    LM(Prims.Cube, 0f, 0.05f, 20f, 0.05f, 4f, -1f, null, false, Neon ? th.farEdge * 0.3f : new Color(0.35f, 0.65f, 0.9f));
+                    LM(Prims.Cube, 0f, 0.05f, 20f, 0.05f, 4f, -1f, null, false, Neon ? th.farEdge * 0.3f : Color.Lerp(new Color(0.35f, 0.65f, 0.9f), th.far, th.night ? 0.7f : 0.15f));
                     LM(Prims.Cube, 2f, 4.15f, 2.6f, 0.02f, 0.02f, 2f, E(0, 0, 21f), true);
                     LM(Prims.Cube, 1.9f, 3.85f, 0.3f, 0.22f, 0.2f, 2f, null, false, new Color(0.9f, 0.3f, 0.3f));
                     break;
@@ -998,7 +999,7 @@ namespace BalloonSiege
                         LM(Prims.Cube, x, h * 0.5f, 0.9f, h * 0.5f, 0.9f, 0f, null, false, hc);
                         for (int k = -1; k <= 1; k += 2) LM(Prims.Cube, x + k * 0.35f, h - 0.6f, 0.16f, 0.28f, 0.02f, -0.9f, null, true);
                     }
-                    LM(Prims.Cube, 0f, 0.04f, 20f, 0.04f, 1.4f, -1.6f, null, false, Neon ? th.farEdge * 0.3f : new Color(0.3f, 0.6f, 0.75f));
+                    LM(Prims.Cube, 0f, 0.04f, 20f, 0.04f, 1.4f, -1.6f, null, false, Neon ? th.farEdge * 0.3f : Color.Lerp(new Color(0.3f, 0.6f, 0.75f), th.far, th.night ? 0.7f : 0.15f));
                     LM(Prims.Cube, -2f, 0.22f, 1.4f, 0.08f, 0.2f, -1.6f, null, false, new Color(0.1f, 0.1f, 0.12f));
                     LM(Prims.Cube, -3.3f, 0.4f, 0.06f, 0.25f, 0.08f, -1.6f, E(0, 0, 25f), false, new Color(0.1f, 0.1f, 0.12f));
                     break;

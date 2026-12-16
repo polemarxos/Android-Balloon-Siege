@@ -47,11 +47,11 @@ namespace BalloonSiege
             new Theme
             {
                 id = "toon", name = "Candy Toon", font = "Fredoka", style = Toon,
-                bg = H("#ffe3ef"), skyTop = H("#ffd0e4"), skyBot = H("#fff1f7"), far = H("#bde4ff"), farEdge = H("#5a3b6e"), sun = H("#ffd166"), cloud = H("#ffffff"),
-                ground = H("#ffb4cf"), groundTop = H("#ffffff"), groundLine = H("#5a3b6e"),
-                block = H("#ffd166"), blockEdge = H("#5a3b6e"), steel = H("#c3b5d6"), steelEdge = H("#5a3b6e"), ladder = H("#a06cd5"),
+                bg = H("#ffe3ef"), skyTop = H("#ffb3d1"), skyBot = H("#ffe3ef"), far = H("#8fc8f0"), farEdge = H("#5a3b6e"), sun = H("#ffd166"), cloud = H("#ffffff"),
+                ground = H("#ff8fb8"), groundTop = H("#ffffff"), groundLine = H("#5a3b6e"),
+                block = H("#ffc23d"), blockEdge = H("#5a3b6e"), steel = H("#b39ddb"), steelEdge = H("#5a3b6e"), ladder = H("#a06cd5"),
                 wire = H("#5a3b6e"), text = H("#5a3b6e"), dim = H("#8f72a3"), accent = H("#ff5c8a"), panel = H("#ffffff"), outline = H("#5a3b6e"),
-                balloons = new[] { H("#a9c8ff"), H("#9be7a3"), H("#ffd166"), H("#ff8fb1") },
+                balloons = new[] { H("#5aa9ff"), H("#4fd68a"), H("#ffc23d"), H("#ff5c8a") },
             },
             new Theme
             {

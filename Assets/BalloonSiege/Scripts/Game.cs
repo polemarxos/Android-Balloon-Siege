@@ -138,7 +138,7 @@ namespace BalloonSiege
             safeR = (Screen.width - sa.xMax) / gs;
             safeTop = (Screen.height - sa.yMax) / gs;
             safeBot = sa.y / gs;
-            float top = HudH + safeTop;
+            float top = screen == Scr.Play ? HudH + safeTop : 0f;
             float availH = Mathf.Max(100f, VH - top - safeBot);
             cam.rect = new Rect(0f, safeBot / VH, 1f, availH / VH);
             cam.orthographic = false;
