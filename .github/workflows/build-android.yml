@@ -1,0 +1,186 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, preview]  # preview: build + screenshots only, no release
+    paths-ignore: ['hub/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Balloon Siege for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space (Unity Android image is large)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        run: echo "name=$(tr -d ' \r\n' < version.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildName: BalloonSiege
+          buildMethod: BalloonSiege.EditorTools.SiegeBuild.BuildAndroid
+          androidExportType: androidPackage
+          androidVersionCode: ${{ github.run_number }}
+          customParameters: -versionName ${{ steps.ver.outputs.name }}
+          # one permanent signing key, so every update installs over the previous version.
+          # Until the two keystore secrets are added, the build falls back to a debug key.
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'balloonsiege.keystore' || '' }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'balloonsiege' || '' }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          versioning: None
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BalloonSiege-apk-${{ github.run_number }}
+          path: build/Android
+          if-no-files-found: error
+
+      # Publishes the APK as a GitHub Release and updates hub/feed.json.
+      # The Games Hub reads that feed, so every new build appears there automatically.
+      - name: Publish release + Games Hub feed
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.ver.outputs.name }}
+          CODE: ${{ github.run_number }}
+        run: |
+          set -e
+          APK=$(find build/Android -name '*.apk' | head -1)
+          cp "$APK" BalloonSiege.apk
+          NOTES=$(python3 -c "import json;c=json.load(open('changelog.json'));print(' '.join(c[0]['changes']) if c and c[0]['version']=='$VER' else '')")
+          TAG="v$VER-build$CODE"
+          gh release create "$TAG" BalloonSiege.apk --title "Balloon Siege $VER (build $CODE)" --notes "${NOTES:-Build $CODE}" --latest
+          python3 - <<'PY'
+          import json, os
+          feed = {
+              "versionCode": int(os.environ["CODE"]),
+              "versionName": os.environ["VER"],
+              "apk": "https://github.com/polemarxos/Android-Balloon-Siege/releases/download/v%s-build%s/BalloonSiege.apk" % (os.environ["VER"], os.environ["CODE"]),
+          }
+          open("feed.json", "w").write(json.dumps(feed) + "\n")
+          PY
+          SHA=$(gh api "repos/${{ github.repository }}/contents/hub/feed.json?ref=main" --jq .sha 2>/dev/null || true)
+          ARGS=(-f message="Games Hub feed $VER (build $CODE) [skip ci]" -f content="$(base64 -w0 feed.json)" -f branch=main)
+          if [ -n "$SHA" ]; then ARGS+=(-f sha="$SHA"); fi
+          gh api -X PUT "repos/${{ github.repository }}/contents/hub/feed.json" "${ARGS[@]}" --jq .commit.sha
+
+  # Store screenshots for Agora: a desktop build of the game runs on a virtual phone-sized
+  # screen, drives itself and saves a few screens to hub/shots/. A failure here never blocks a release.
+  screenshots:
+    name: Take store screenshots
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Linux-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Linux-
+
+      - name: Build desktop copy
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          buildName: BalloonSiege
+          buildMethod: BalloonSiege.EditorTools.SiegeBuild.BuildLinux
+          versioning: None
+
+      - name: Run the game and take screenshots
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglu1-mesa
+          sudo chown -R "$USER" build || true
+          BIN=$(find build -name 'BalloonSiege.x86_64' | head -1)
+          echo "Binary: $BIN"
+          chmod +x "$BIN"
+          mkdir -p shots
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 3000 xvfb-run -a -s "-screen 0 2340x1080x24" "$BIN" \
+            -screen-fullscreen 0 -screen-width 2340 -screen-height 1080 -force-glcore \
+            -shots "$PWD/shots" -logFile "$PWD/shots.log" || echo "player exited with $?"
+          grep -F "[BalloonSiege]" shots.log || tail -80 shots.log
+          ls -la shots
+
+      - name: Keep screenshots and log
+        uses: actions/upload-artifact@v4
+        with:
+          name: BalloonSiege-shots-${{ github.run_number }}
+          path: |
+            shots
+            shots.log
+
+      - name: Publish screenshots to hub/shots
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          n=0
+          for f in shots/*.jpg; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            SHA=$(gh api "repos/${{ github.repository }}/contents/hub/shots/$name?ref=main" --jq .sha 2>/dev/null || true)
+            # the image is too big for a command-line argument, so the request body goes through a file
+            F="$f" NAME="$name" SHA="$SHA" RUN="${{ github.run_number }}" python3 -c "import base64,json,os;b={'message':'Store screenshot %s (build %s) [skip ci]'%(os.environ['NAME'],os.environ['RUN']),'content':base64.b64encode(open(os.environ['F'],'rb').read()).decode(),'branch':'main'};os.environ['SHA'] and b.update(sha=os.environ['SHA']);json.dump(b,open('body.json','w'))"
+            gh api -X PUT "repos/${{ github.repository }}/contents/hub/shots/$name" --input body.json --jq .commit.sha
+            n=$((n+1))
+          done
+          echo "Published $n screenshots"
+          [ "$n" -gt 0 ]
