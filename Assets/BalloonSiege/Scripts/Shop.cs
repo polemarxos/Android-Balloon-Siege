@@ -34,25 +34,40 @@ namespace BalloonSiege
     public class Cos
     {
         public const int Outfit = 0, WireKind = 1, Effect = 2;
-        public static readonly string[] KindNames = { "UPGRADES", "WIRES", "POPS" };
+        public static readonly string[] KindNames = { "HEROES", "WIRES", "POPS" };
 
         public string id, name;
         public int kind, price;
         public string award;              // unlocked by this award instead of gold
         public Color c1, c2;
+        public string model;              // heroes: the character model
 
         static Color H(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
 
         public static readonly Cos[] All =
         {
-            new Cos { id = "of_red", name = "Red Rider", kind = Outfit, c1 = H("#e63946"), c2 = H("#264cc9") },
-            new Cos { id = "of_blue", name = "Blue Jay", kind = Outfit, c1 = H("#3a7bd5"), c2 = H("#1b2a4a") },
-            new Cos { id = "of_green", name = "Leaf", kind = Outfit, price = 200, c1 = H("#3fbf6f"), c2 = H("#1f5a35") },
-            new Cos { id = "of_purple", name = "Grape", kind = Outfit, price = 300, c1 = H("#8f5cff"), c2 = H("#3a2a7a") },
-            new Cos { id = "of_orange", name = "Tiger", kind = Outfit, price = 400, c1 = H("#ff8c1a"), c2 = H("#2a1a10") },
-            new Cos { id = "of_pink", name = "Bubblegum", kind = Outfit, price = 500, c1 = H("#ff7fb6"), c2 = H("#ffffff") },
-            new Cos { id = "of_astro", name = "Astronaut", kind = Outfit, price = 900, c1 = H("#f2f2f2"), c2 = H("#ff7a1a") },
-            new Cos { id = "of_gold", name = "Golden Hero", kind = Outfit, award = "tour", c1 = H("#ffcf33"), c2 = H("#8a5a00") },
+            // heroes: Kenney mini characters (CC0), all in the same style
+            new Cos { id = "he_male-e", name = "Theo", kind = Outfit, model = "character-male-e" },
+            new Cos { id = "he_female-b", name = "Lena", kind = Outfit, model = "character-female-b" },
+            new Cos { id = "he_male-a", name = "Max", kind = Outfit, price = 250, model = "character-male-a" },
+            new Cos { id = "he_female-a", name = "Nia", kind = Outfit, price = 250, model = "character-female-a" },
+            new Cos { id = "he_male-b", name = "Bjorn", kind = Outfit, price = 300, model = "character-male-b" },
+            new Cos { id = "he_female-c", name = "Rosa", kind = Outfit, price = 300, model = "character-female-c" },
+            new Cos { id = "he_male-f", name = "Kai", kind = Outfit, price = 300, model = "character-male-f" },
+            new Cos { id = "he_female-e", name = "Dr. Ada", kind = Outfit, price = 400, model = "character-female-e" },
+            new Cos { id = "he_male-c", name = "Officer Sam", kind = Outfit, price = 450, model = "character-male-c" },
+            new Cos { id = "he_female-d", name = "Ms. Boss", kind = Outfit, price = 450, model = "character-female-d" },
+            new Cos { id = "he_male-d", name = "Mr. Smart", kind = Outfit, price = 450, model = "character-male-d" },
+            new Cos { id = "he_female-f", name = "Ivy", kind = Outfit, price = 500, model = "character-female-f" },
+            new Cos { id = "he_worker", name = "Builder Bo", kind = Outfit, price = 600, model = "character-worker" },
+            new Cos { id = "he_raider", name = "Rex", kind = Outfit, price = 600, model = "character-raider" },
+            new Cos { id = "he_soldier", name = "Sarge", kind = Outfit, price = 700, model = "character-soldier" },
+            new Cos { id = "he_male-g", name = "Captain Patch", kind = Outfit, price = 800, model = "character-male-g" },
+            new Cos { id = "he_knight", name = "Sir Pops-a-lot", kind = Outfit, price = 1000, model = "character-knight" },
+            new Cos { id = "he_robot", name = "Bolt", kind = Outfit, price = 1200, model = "character-robot" },
+            new Cos { id = "he_alien", name = "Zorp", kind = Outfit, price = 1500, model = "character-alien" },
+            new Cos { id = "he_zombie", name = "Zed", kind = Outfit, award = "events", model = "character-zombie" },
+            new Cos { id = "he_gold", name = "Golden Theo", kind = Outfit, award = "tour", model = "character-male-e", c1 = H("#ffd34d") },
 
             new Cos { id = "wi_theme", name = "Classic", kind = WireKind },
             new Cos { id = "wi_rope", name = "Rope", kind = WireKind, price = 250, c1 = H("#c9a06a"), c2 = H("#7a5a2a") },
@@ -60,6 +75,11 @@ namespace BalloonSiege
             new Cos { id = "wi_candy", name = "Candy cane", kind = WireKind, price = 450, c1 = H("#ffffff"), c2 = H("#ff3d5c") },
             new Cos { id = "wi_rainbow", name = "Rainbow", kind = WireKind, price = 800 },
             new Cos { id = "wi_gold", name = "Gold chain", kind = WireKind, award = "boss5", c1 = H("#ffd34d"), c2 = H("#a87a00") },
+            new Cos { id = "wi_mint", name = "Mint", kind = WireKind, price = 200, c1 = H("#9ef0d0"), c2 = H("#ffffff") },
+            new Cos { id = "wi_ice", name = "Ice", kind = WireKind, price = 300, c1 = H("#bfe8ff"), c2 = H("#5aa8e0") },
+            new Cos { id = "wi_lava", name = "Lava", kind = WireKind, price = 500, c1 = H("#ffb02e"), c2 = H("#c0301a") },
+            new Cos { id = "wi_royal", name = "Royal", kind = WireKind, price = 600, c1 = H("#9b6bff"), c2 = H("#ffd34d") },
+            new Cos { id = "wi_leaf", name = "Vine", kind = WireKind, price = 350, c1 = H("#6fc25a"), c2 = H("#2f6b2a") },
 
             new Cos { id = "fx_pieces", name = "Pieces", kind = Effect },
             new Cos { id = "fx_confetti", name = "Confetti", kind = Effect, price = 300 },
@@ -68,9 +88,12 @@ namespace BalloonSiege
             new Cos { id = "fx_bubbles", name = "Bubbles", kind = Effect, price = 400 },
             new Cos { id = "fx_sparks", name = "Sparks", kind = Effect, price = 500 },
             new Cos { id = "fx_fireworks", name = "Fireworks", kind = Effect, award = "chain10" },
+            new Cos { id = "fx_snow", name = "Snowflakes", kind = Effect, price = 400 },
+            new Cos { id = "fx_coins", name = "Coin shower", kind = Effect, price = 700 },
+            new Cos { id = "fx_leaves", name = "Leaves", kind = Effect, price = 350 },
         };
 
-        static readonly string[] Defaults = { "of_red", "wi_theme", "fx_pieces" };
+        static readonly string[] Defaults = { "he_male-e", "wi_theme", "fx_pieces" };
 
         public static Cos Find(string id)
         {
@@ -110,7 +133,7 @@ namespace BalloonSiege
             new Achievement { id = "clears", name = "Tourist", desc = "Clear 10 stages", goal = 10, gold = 100 },
             new Achievement { id = "clears2", name = "Globetrotter", desc = "Clear 100 stages", goal = 100, gold = 500 },
             new Achievement { id = "places", name = "Postcards", desc = "Reach 5 places", goal = 5, gold = 200 },
-            new Achievement { id = "tour", name = "World Tour", desc = "Clear stage 50", goal = 1, gold = 1000 },
+            new Achievement { id = "tour", name = "World Tour", desc = "Clear stage 50 (Golden Theo hero)", goal = 1, gold = 1000 },
             new Achievement { id = "boss1", name = "Bloat Buster", desc = "Beat King Bloat", goal = 1, gold = 150 },
             new Achievement { id = "boss5", name = "Boss Popper", desc = "Beat all 5 bosses (Gold chain wire)", goal = 5, gold = 600 },
             new Achievement { id = "chain5", name = "Combo", desc = "A x5 chain", goal = 5, gold = 80 },
@@ -126,7 +149,7 @@ namespace BalloonSiege
             new Achievement { id = "onlineclears", name = "Dream Team", desc = "Clear 20 stages online", goal = 20, gold = 400 },
             new Achievement { id = "revives", name = "Lifesaver", desc = "Revive your mate 10 times", goal = 10, gold = 250 },
             new Achievement { id = "score100k", name = "Big Score", desc = "100,000 points in one tour", goal = 100000, gold = 300 },
-            new Achievement { id = "events", name = "Party Time", desc = "Unlock an event theme", goal = 1, gold = 300 },
+            new Achievement { id = "events", name = "Party Time", desc = "Unlock an event theme (Zed hero)", goal = 1, gold = 300 },
         };
 
         static int Get(string id) => PlayerPrefs.GetInt("ach_" + id, 0);

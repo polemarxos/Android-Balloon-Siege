@@ -139,9 +139,14 @@ namespace BalloonSiege
             yield return Frames(20);
             yield return Capture(dir, "7.jpg");
             Save.Own("up_head"); Save.Own("up_lucky"); Save.SetUpOn("up_lucky", false);
-            shopKind = 0;
+            shopKind = 3;
             yield return Frames(20);
             yield return Capture(dir, "upgrades.jpg");
+            shopKind = 0; scroll = 0f; Save.Own("he_robot"); Cos.Equip(Cos.Find("he_robot"));
+            yield return Frames(40);
+            yield return Capture(dir, "heroes.jpg");
+            yield return Play(dir, "hero_robot.jpg", 0, 9, 90);
+            Cos.Equip(Cos.Find("he_male-e"));
             screen = Scr.Settings;
             yield return Frames(20);
             yield return Capture(dir, "settings.jpg");
@@ -194,7 +199,7 @@ namespace BalloonSiege
             screen = Scr.Title;
             yield return Frames(60);
             yield return Capture(dir, "festtitle.jpg");
-            screen = Scr.Shop; shopKind = 0; scroll = 0f;
+            screen = Scr.Shop; shopKind = 3; scroll = 0f;
             yield return Frames(20);
             yield return Capture(dir, "festshop.jpg");
             screen = Scr.Map; scroll = 0f;

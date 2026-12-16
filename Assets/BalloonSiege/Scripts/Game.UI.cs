@@ -249,12 +249,14 @@ namespace BalloonSiege
         void PollKeyboard()
         {
             if (kb == null) return;
-            if (kb.status == TouchScreenKeyboard.Status.Done) { Save.Name = kb.text; Save.Flush(); kb = null; }
+            if (kb.status == TouchScreenKeyboard.Status.Done || kb.status == TouchScreenKeyboard.Status.LostFocus) { Save.Name = kb.text; Save.Flush(); kb = null; Note("Name saved: " + Save.Name); }
             else if (kb.status != TouchScreenKeyboard.Status.Visible) kb = null;
         }
 
         void AskName()
         {
+            // the game shows what you type in the name button itself (the phone's own text box is hidden)
+            TouchScreenKeyboard.hideInput = true;
             if (TouchScreenKeyboard.isSupported) kb = TouchScreenKeyboard.Open(Save.Name, TouchScreenKeyboardType.Default, false, false, false, false, "Your name", 14);
             else Note("Names can be changed on the phone.");
         }
@@ -310,7 +312,7 @@ namespace BalloonSiege
             float hw = (bw - 20f) * 0.5f, ry = by + 290f;
             if (Btn(new Rect(bx, ry, hw, 88), "STAGES", 1, 32)) { pickForRoom = false; Go(Scr.Map); }
             if (Btn(new Rect(bx + hw + 20, ry, hw, 88), "THEMES", 1, 32)) Go(Scr.Themes);
-            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 0; Go(Scr.Shop); }
+            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 0; scroll = 0f; Go(Scr.Shop); }
             if (Btn(new Rect(bx + hw + 20, ry + 106, hw, 88), "AWARDS " + Achievements.DoneCount() + "/" + Achievements.All.Length, 1, 28)) Go(Scr.Awards);
             if (Btn(new Rect(bx, ry + 212, hw, 76), "HOW TO PLAY", 2, 26)) Go(Scr.Help);
             if (Btn(new Rect(bx + hw + 20, ry + 212, hw, 76), "SETTINGS", 2, 26)) Go(Scr.Settings);
@@ -469,7 +471,7 @@ namespace BalloonSiege
             float top = ContentTop + 96f;
             float w = Mathf.Min(1560f, VW - L0 * 2f), x0 = (VW - w) * 0.5f;
             HoldHeaderClick(top);
-            if (shopKind == 0)
+            if (shopKind == 3)
             {
                 DrawUpgrades(top, x0, w);
                 ReleaseHeaderClick();
@@ -499,7 +501,7 @@ namespace BalloonSiege
                 Txt(new Rect(r.x + 16, r.y + 146, r.width - 32, 44), c.name, Fit(c.name, Head, 30, r.width - 32), tc, TextAnchor.MiddleCenter, Head);
                 string sub;
                 if (on) sub = "EQUIPPED";
-                else if (c.Owned) sub = "Tap to wear";
+                else if (c.Owned) sub = c.kind == Cos.Outfit ? "Tap to play" : "Tap to wear";
                 else if (c.award != null) sub = "Award: " + AwardName(c.award);
                 else sub = c.price.ToString("N0") + " gold";
                 if (!on && !c.Owned && c.award == null) Price(new Rect(r.x + 16, r.y + 190, r.width - 32, 48), c.price, tc);
@@ -521,9 +523,14 @@ namespace BalloonSiege
 
         void ShopTabs(float x0, float w)
         {
-            float tw = (w - 40f) / 3f;
-            for (int k = 0; k < 3; k++)
-                if (Btn(new Rect(x0 + k * (tw + 20f), ContentTop, tw, 74), Cos.KindNames[k], shopKind == k ? 0 : 2, 30)) { shopKind = k; scroll = 0f; }
+            float tw = (w - 60f) / 4f;
+            int[] order = { 0, 3, 1, 2 };
+            for (int k = 0; k < 4; k++)
+            {
+                int kind = order[k];
+                string label = kind == 3 ? "UPGRADES" : Cos.KindNames[kind];
+                if (Btn(new Rect(x0 + k * (tw + 20f), ContentTop, tw, 74), label, shopKind == kind ? 0 : 2, 30)) { shopKind = kind; scroll = 0f; }
+            }
         }
 
         static string BossHint(int stage) => (stage / 10) switch
@@ -561,6 +568,8 @@ namespace BalloonSiege
             {
                 case Cos.Outfit:
                 {
+                    var pt = Portrait(c);
+                    if (pt != null) { GUI.DrawTexture(new Rect(cx - r.height * 0.6f, r.y - r.height * 0.1f, r.height * 1.2f, r.height * 1.2f), pt, ScaleMode.ScaleToFit, true); break; }
                     var skin = new Color(1f, 0.82f, 0.65f);
                     Box(new Rect(cx - 30, r.y + 76, 22, 34), c.c2, 6);
                     Box(new Rect(cx + 8, r.y + 76, 22, 34), c.c2, 6);
@@ -639,7 +648,18 @@ namespace BalloonSiege
             Dim(0.7f);
             float top = Header("SETTINGS", () => Go(Scr.Title));
             float w = Mathf.Min(900f, VW - L0 * 2f), x = (VW - w) * 0.5f, y = top + 10f;
-            if (Btn(new Rect(x, y, w, 90), "NAME: " + Save.Name, 1, 32)) AskName();
+            if (kb != null && kb.active)
+            {
+                // typing: show the name as it is typed, with a blinking cursor
+                var nr = new Rect(x, y, w, 90);
+                Card(nr, Panel, Rad(90));
+                Frame(nr, Main, 5f, Rad(90));
+                string t = kb.text ?? "";
+                string shown = t + (Mathf.Repeat(Time.unscaledTime * 2f, 1f) < 0.55f ? "|" : " ");
+                Txt(new Rect(nr.x + 30, nr.y, nr.width - 60, nr.height), shown, Fit(shown, Head, 40, nr.width - 60), Color.white, TextAnchor.MiddleCenter, Head);
+                Txt(new Rect(nr.x, nr.yMax + 4, nr.width, 34), "Type your name, then press the tick on the keyboard", 26, A(Color.white, 0.85f), TextAnchor.MiddleCenter, Body);
+            }
+            else if (Btn(new Rect(x, y, w, 90), "NAME: " + Save.Name + "  (tap to change)", 1, 32)) AskName();
             y += 110f;
             if (Btn(new Rect(x, y, w, 90), "DIFFICULTY: " + Save.DifficultyNames[Save.Difficulty], 1, 32))
             {

@@ -125,6 +125,7 @@ namespace BalloonSiege
         {
             bool play = screen == Scr.Play;
             RenderWorld(play ? sim : demo);
+            if (screen == Scr.Shop) PortraitTick();
         }
 
         const float Fov = 30f, Pitch = 7f;
@@ -863,7 +864,7 @@ namespace BalloonSiege
                 var f = pcos.Split(',');
                 if (kind < f.Length && Cos.Find(f[kind]) != null) return f[kind];
             }
-            return kind == Cos.Outfit ? "of_blue" : kind == Cos.WireKind ? "wi_theme" : "fx_pieces";
+            return kind == Cos.Outfit ? (who == 0 ? "he_male-e" : "he_female-b") : kind == Cos.WireKind ? "wi_theme" : "fx_pieces";
         }
 
         int EffectStyle(int who)
@@ -876,6 +877,9 @@ namespace BalloonSiege
                 case "fx_sparks": return 4;
                 case "fx_bubbles": return 5;
                 case "fx_fireworks": return 6;
+                case "fx_snow": return 10;
+                case "fx_coins": return 11;
+                case "fx_leaves": return 12;
                 default: return 0;
             }
         }
@@ -921,11 +925,16 @@ namespace BalloonSiege
                 if (style == 3) col = Color.Lerp(new Color(1f, 0.3f, 0.5f), Color.white, Random.Range(0f, 0.3f));
                 if (style == 2) col = Color.Lerp(new Color(1f, 0.85f, 0.3f), Color.white, Random.Range(0f, 0.5f));
                 if (style == 5) col = Color.Lerp(c, Color.white, 0.6f);
+                // the newer effects reuse the shapes above in their own colours
+                int shape = style;
+                if (style == 10) { col = Color.Lerp(new Color(0.85f, 0.95f, 1f), Color.white, Random.value); shape = 2; }
+                if (style == 11) { col = Color.Lerp(new Color(1f, 0.78f, 0.2f), new Color(1f, 0.92f, 0.55f), Random.value); shape = 6; }
+                if (style == 12) { col = Color.Lerp(new Color(0.45f, 0.75f, 0.3f), new Color(0.95f, 0.65f, 0.2f), Random.value); shape = 1; }
                 particles.Add(new Part
                 {
                     p = at + Random.insideUnitCircle * 0.25f, v = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * sp, z = Random.Range(-0.3f, 0.3f), vz = Random.Range(-3f, 2f),
                     life = 0f, max = Random.Range(0.4f, 0.85f) * (style == 6 ? 1.4f : 1f), size = Random.Range(0.06f, 0.14f),
-                    rot = Random.Range(0f, 360f), spin = Random.Range(-500f, 500f), c = col, style = style,
+                    rot = Random.Range(0f, 360f), spin = Random.Range(-500f, 500f), c = col, style = shape,
                 });
             }
         }

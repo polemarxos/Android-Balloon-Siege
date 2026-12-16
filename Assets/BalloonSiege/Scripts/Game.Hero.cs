@@ -44,9 +44,13 @@ namespace BalloonSiege
             h.clip = clip; h.t = 0f; h.loop = loop;
         }
 
+        /// <summary>The character a player plays as (their HEROES pick; the mate's comes over the network).</summary>
+        Cos HeroOf(int i) => Cos.Find(CosOf(i, Cos.Outfit));
+
         void DrawHero(int i, Player p, Sim s)
         {
-            var model = Model3D.Get(HeroModels[i]);
+            var hc = screen == Scr.Play ? HeroOf(i) : null;
+            var model = Model3D.Get(hc?.model ?? HeroModels[i]);
             if (model == null) return;
             var h = heroes[i];
             float dt = Mathf.Min(Time.deltaTime, 0.05f) * TimeScale;
@@ -157,6 +161,7 @@ namespace BalloonSiege
             var root = Matrix4x4.TRS(V3(x, y + bob, 0f), E(0, h.yaw, 0), scale);
             bool blink = p.inv > 0f && !p.Down && Mathf.Repeat(T * 12f, 1f) < 0.3f;
             var tint = blink ? new Color(1.6f, 1.6f, 1.6f) : Color.white;
+            if (hc != null && hc.id == "he_gold") tint *= new Color(1.25f, 1.05f, 0.55f);
             // a soft rim light so the hero always stands out from the scenery
             var mat = Neon ? new Mat(0.4f, 0.4f, 1.8f, 0f, 0.35f, 1f) : new Mat(0.25f, 0.25f, 0.6f, 0.25f, 0f, 0.15f);
             model.AddTo(dyn, root, h.pose, tint, mat);

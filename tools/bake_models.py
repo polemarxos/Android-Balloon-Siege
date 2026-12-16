@@ -362,7 +362,8 @@ STATIC = {
              "pillar-stone", "banner-green", "banner-red", "rock-large", "watermill-wide", "fence"],
 }
 
-CHARACTERS = ["character-male-e", "character-female-b"]
+CHARACTERS = ["character-male-" + c for c in "abcdefg"] + ["character-female-" + c for c in "abcdef"] + \
+             ["character-" + n for n in ("alien", "knight", "raider", "robot", "soldier", "worker", "zombie")]
 
 
 def main():

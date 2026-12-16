@@ -177,6 +177,58 @@ namespace BalloonSiege
             }
         }
 
+        // ------------------------------------------------------------------ hero portraits for the shop (the real 3D characters)
+        readonly Dictionary<string, RenderTexture> portraits = new Dictionary<string, RenderTexture>();
+        readonly List<Cos> portraitQueue = new List<Cos>();
+        Camera portraitCam;
+        Batch portraitBatch;
+
+        Texture Portrait(Cos c)
+        {
+            if (portraits.TryGetValue(c.id, out var rt) && rt != null && rt.IsCreated()) return rt;
+            if (!portraitQueue.Contains(c)) portraitQueue.Add(c);
+            return null;
+        }
+
+        /// <summary>Draws one waiting portrait per frame into its own small picture.</summary>
+        void PortraitTick()
+        {
+            if (portraitQueue.Count == 0) return;
+            var c = portraitQueue[0];
+            portraitQueue.RemoveAt(0);
+            var m = Model3D.Get(c.model);
+            if (m == null) return;
+            if (portraitCam == null)
+            {
+                var go = new GameObject("PortraitCam");
+                portraitCam = go.AddComponent<Camera>();
+                portraitCam.enabled = false;
+                portraitCam.clearFlags = CameraClearFlags.SolidColor;
+                portraitCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                portraitCam.fieldOfView = 22f;
+                portraitCam.nearClipPlane = 0.1f; portraitCam.farClipPlane = 20f;
+                portraitCam.cullingMask = 1;
+                portraitBatch = new Batch("Portrait");
+            }
+            var rt = new RenderTexture(256, 256, 16, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            rt.Create();
+            portraitBatch.Clear();
+            var pose = new Matrix4x4[m.bones];
+            m.Sample("idle", 0.4f, true, pose);
+            float sc = 1f / Mathf.Max(0.1f, m.Height);
+            var root = Matrix4x4.TRS(new Vector3(0f, -m.min.y * sc, 0f), Quaternion.Euler(0f, 200f, 0f), new Vector3(sc, sc, sc));
+            var tint = c.id == "he_gold" ? new Color(1.25f, 1.05f, 0.55f) : Color.white;
+            m.AddTo(portraitBatch, root, pose, tint, new Mat(0.25f, 0.25f, 0.6f, 0.25f, 0.05f, 0.15f));
+            var mesh = portraitBatch.Build();
+            portraitCam.targetTexture = rt;
+            portraitCam.transform.position = new Vector3(0f, 0.62f, -3.1f);
+            portraitCam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 0.5f, 0f) - portraitCam.transform.position);
+            Graphics.DrawMesh(mesh, Matrix4x4.identity, litMat, 0, portraitCam);
+            portraitCam.Render();
+            portraitCam.targetTexture = null;
+            portraits[c.id] = rt;
+        }
+
         // ------------------------------------------------------------------ the World Tour map: a little hero walks to the next stage
         int mapWalkFrom;
         float mapWalkT;
