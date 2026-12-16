@@ -67,12 +67,20 @@ namespace BalloonSiege
             return Mathf.Sqrt(Mathf.Min(a, b)) * Mathf.Sign(px - py) * s;
         }
 
+        /// <summary>A five-pointed star pointing up (iq's sdStar5).</summary>
         static float StarSdf(float u, float v)
         {
-            float ang = Mathf.Atan2(u, v), rr = new Vector2(u, v).magnitude;
-            float seg = Mathf.Repeat(ang, Mathf.PI * 2f / 5f) - Mathf.PI / 5f;
-            float lim = Mathf.Lerp(0.42f, 0.95f, 1f - Mathf.Abs(seg) / (Mathf.PI / 5f));
-            return rr - lim;
+            const float r = 0.95f, rf = 0.45f;
+            var k1 = new Vector2(0.809016994375f, -0.587785252292f);
+            var k2 = new Vector2(-k1.x, k1.y);
+            var p = new Vector2(Mathf.Abs(u), v);
+            p -= 2f * Mathf.Max(Vector2.Dot(k1, p), 0f) * k1;
+            p -= 2f * Mathf.Max(Vector2.Dot(k2, p), 0f) * k2;
+            p.x = Mathf.Abs(p.x);
+            p.y -= r;
+            var ba = rf * new Vector2(-k1.y, k1.x) - new Vector2(0f, 1f);
+            float h = Mathf.Clamp(Vector2.Dot(p, ba) / Vector2.Dot(ba, ba), 0f, r);
+            return (p - ba * h).magnitude * Mathf.Sign(p.y * ba.x - p.x * ba.y);
         }
 
         Font Body => fonts.TryGetValue("Nunito", out var f) ? f : null;
@@ -605,7 +613,7 @@ namespace BalloonSiege
                 Card(r, A(Panel, 0.96f), Rad(80));
                 var tc = Lum(Panel) > 0.55f ? th.text : Color.white;
                 Txt(new Rect(r.x + 24, r.y + 16, r.width - 48, 60), heads[k], 36, Main, TextAnchor.MiddleLeft, Head);
-                Txt(new Rect(r.x + 24, r.y + 84, r.width - 48, r.height - 100), bodies[k], 24, tc, TextAnchor.UpperLeft, Body, true);
+                Txt(new Rect(r.x + 24, r.y + 84, r.width - 48, r.height - 100), bodies[k], 27, tc, TextAnchor.UpperLeft, Body, true);
             }
         }
 
@@ -824,20 +832,22 @@ namespace BalloonSiege
             bool stickOn = stickFinger >= 0 || mouseStick;
             var home = stickOn ? stickBase : StickHome;
             float br = 110f * sc;
-            var ring = A(Color.white, stickOn ? 0.32f : 0.18f);
-            Tex(new Rect(home.x - br, home.y - br, br * 2, br * 2), circleTex, A(Ink, stickOn ? 0.22f : 0.14f));
+            bool light = Lum(th.bg) > 0.55f;
+            var pale = light ? th.outline : Color.white;
+            var ring = A(pale, stickOn ? 0.4f : 0.25f);
+            Tex(new Rect(home.x - br, home.y - br, br * 2, br * 2), circleTex, A(light ? Color.white : Ink, stickOn ? 0.3f : 0.18f));
             Tex(new Rect(home.x - br, home.y - br, br * 2, br * 2), ringTex, ring);
             var knob = stickOn ? stickBase + Vector2.ClampMagnitude(stickPos - stickBase, br) : home;
             float kr = 52f * sc;
-            Tex(new Rect(knob.x - kr, knob.y - kr, kr * 2, kr * 2), circleTex, A(Color.white, stickOn ? 0.55f : 0.32f));
+            Tex(new Rect(knob.x - kr, knob.y - kr, kr * 2, kr * 2), circleTex, A(pale, stickOn ? 0.55f : 0.35f));
             // arrows
-            Txt(new Rect(home.x - br - 30, home.y - 30, 60, 60), "<", 50, A(Color.white, 0.45f));
-            Txt(new Rect(home.x + br - 30, home.y - 30, 60, 60), ">", 50, A(Color.white, 0.45f));
+            Txt(new Rect(home.x - br - 30, home.y - 30, 60, 60), "<", 50, A(pale, 0.5f));
+            Txt(new Rect(home.x + br - 30, home.y - 30, 60, 60), ">", 50, A(pale, 0.5f));
 
             var f = FireHome; float fr = FireR;
             Tex(new Rect(f.x - fr, f.y - fr, fr * 2, fr * 2), circleTex, A(th.accent, fireDown ? 0.65f : 0.35f));
-            Tex(new Rect(f.x - fr, f.y - fr, fr * 2, fr * 2), ringTex, A(Color.white, fireDown ? 0.7f : 0.4f));
-            Txt(new Rect(f.x - fr, f.y - fr, fr * 2, fr * 2), "FIRE", Mathf.RoundToInt(38 * sc), A(Color.white, 0.9f), TextAnchor.MiddleCenter, Head);
+            Tex(new Rect(f.x - fr, f.y - fr, fr * 2, fr * 2), ringTex, A(pale, fireDown ? 0.7f : 0.45f));
+            Txt(new Rect(f.x - fr, f.y - fr, fr * 2, fr * 2), "FIRE", Mathf.RoundToInt(38 * sc), A(TextOn(th.accent), 0.95f), TextAnchor.MiddleCenter, Head);
         }
 
         void DrawToasts(float y)

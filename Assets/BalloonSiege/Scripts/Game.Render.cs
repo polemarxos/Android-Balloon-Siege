@@ -14,6 +14,8 @@ namespace BalloonSiege
             Backdrop(place);
             Landmark(place);
             Deco();
+            // keep clouds and scenery inside the field
+            for (int k = -1; k <= 1; k += 2) draw.Rect(V(k * (Sim.HalfW + 20f), 5f), V(20f, 40f), th.bg);
             Ground();
             foreach (var l in s.ladders) DrawLadder(l);
             for (int i = 0; i < s.blocks.Count; i++) DrawBlock(s.blocks[i]);
@@ -137,7 +139,8 @@ namespace BalloonSiege
                     break;
                 case 1: // Mt Fuji and a pagoda
                     L(V(2.5f, 2.6f), V(7.5f, 2.6f), Draw.STri);
-                    L(V(2.5f, 4.45f), V(2.35f, 0.8f), Draw.STri, 0f, 0f, true);
+                    if (th.style == Theme.Neon) L(V(2.5f, 4.45f), V(2.35f, 0.8f), Draw.STri, 0f, 0f, true);
+                    else draw.Shape(V(2.5f, 4.45f), V(2.35f, 0.8f), Color.Lerp(th.far, Color.white, 0.85f), Draw.STri);
                     for (int i = 0; i < 4; i++)
                     {
                         float y = 0.6f + i * 1.0f;
@@ -151,7 +154,8 @@ namespace BalloonSiege
                     float x = 3.8f;
                     L(V(x - 1.15f, 1.6f), V(0.18f, 1.75f), Draw.SRect, 0f, -18f);
                     L(V(x + 1.15f, 1.6f), V(0.18f, 1.75f), Draw.SRect, 0f, 18f);
-                    L(V(x, 1.05f), V(1.1f, 0.5f), Draw.SEllipse, 0f, 0f, true);
+                    if (th.style == Theme.Neon) L(V(x, 1.05f), V(1.1f, 0.5f), Draw.SEllipse, 0f, 0f, true);
+                    else draw.Shape(V(x, 0.95f), V(0.95f, 0.75f), th.Sky(false, place), Draw.SEllipse);
                     L(V(x, 3.25f), V(1.05f, 0.12f));
                     L(V(x - 0.4f, 4.9f), V(0.13f, 1.7f), Draw.SRect, 0f, -6f);
                     L(V(x + 0.4f, 4.9f), V(0.13f, 1.7f), Draw.SRect, 0f, 6f);
@@ -516,7 +520,7 @@ namespace BalloonSiege
             float r = b.R;
             var p = b.p;
             var c = th.Balloon(b.size, b.kind);
-            if (b.hitFlash > 0f) c = Color.Lerp(c, Color.white, 0.7f);
+            if (b.hitFlash > 0f) c = Color.Lerp(c, Color.white, 0.45f);
             if (s.freezeT > 0f) c = Color.Lerp(c, new Color(0.75f, 0.9f, 1f), 0.35f);
             // soft shadow on the ground
             if (th.style != Theme.Neon) draw.Shape(V(p.x, 0.02f), V(r * 0.8f * Mathf.Clamp01(1.2f - p.y / 12f), 0.07f), A(Color.black, 0.12f), Draw.SEllipse);

@@ -87,7 +87,7 @@ namespace BalloonSiege
                 ground = H("#2b1d18"), groundTop = H("#4a3a2a"), groundLine = H("#120a1f"),
                 block = H("#6b4f3a"), blockEdge = H("#120a1f"), steel = H("#4a4a5a"), steelEdge = H("#120a1f"), ladder = H("#8a6a4a"),
                 wire = H("#b6ff5c"), text = H("#ffb347"), dim = H("#b39ac9"), accent = H("#b6ff5c"), panel = H("#2a1a3a"), outline = H("#120a1f"),
-                balloons = new[] { H("#b6ff5c"), H("#b07aff"), H("#ffa53d"), H("#ff7a1a") },
+                balloons = new[] { H("#ffc04d"), H("#ffa53d"), H("#ff8c1a"), H("#f26a0c") },
             },
             new Theme
             {

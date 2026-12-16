@@ -492,7 +492,7 @@ namespace BalloonSiege
                 {
                     Log(Ev.BossHit, b.p.x, b.p.y, b.hp, who);
                     // the boss throws out two little balloons
-                    if (balloons.Count < 14)
+                    if (balloons.Count < 10)
                     {
                         balloons.Add(new Balloon { p = b.p + new Vector2(-0.8f, 0.4f), v = new Vector2(-VX, BounceV(1) * 0.7f), size = 1 });
                         balloons.Add(new Balloon { p = b.p + new Vector2(0.8f, 0.4f), v = new Vector2(VX, BounceV(1) * 0.7f), size = 1 });
