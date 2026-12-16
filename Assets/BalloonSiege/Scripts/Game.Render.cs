@@ -72,16 +72,16 @@ namespace BalloonSiege
         }
 
         // ------------------------------------------------------------------ materials per look
-        Mat MatBalloon => Px ? new Mat(0.25f, 0.25f, 0.12f, 0f) : Neon ? new Mat(0.85f, 1.1f, 3.4f, 0f, 1.3f, 1f) : new Mat(0.7f, 0.85f, 0.35f, 0.85f, 0.04f);
-        Mat MatPlastic => Px ? new Mat(0.1f, 0.08f, 0.05f, 0f) : Neon ? new Mat(0.8f, 0.9f, 1.2f, 0f, 0.05f, 1f) : new Mat(0.45f, 0.45f, 0.25f, 0.8f);
-        Mat MatMetal => Neon ? new Mat(0.9f, 1.2f, 1.4f, 0f, 0.05f, 1f) : new Mat(0.85f, 1.3f, 0.45f, Px ? 0f : 0.5f);
-        Mat MatCloth => Px ? new Mat(0.05f, 0.05f, 0.05f, 0f) : Neon ? new Mat(0.4f, 0.4f, 2.6f, 0f, 0.9f, 1f) : new Mat(0.2f, 0.15f, 0.25f, 0.85f);
-        Mat MatStone => Px ? new Mat(0.05f, 0.03f, 0f, 0f) : Neon ? new Mat(0.6f, 0.5f, 2.2f, 0f, 0.35f, 1f) : new Mat(0.2f, 0.12f, 0.12f, 0.6f);
+        Mat MatBalloon => Neon ? new Mat(0.85f, 1.0f, 2.4f, 0f, 0.9f, 1f) : new Mat(0.72f, 0.75f, 0.3f, 0.3f, 0.03f);
+        Mat MatPlastic => Neon ? new Mat(0.8f, 0.9f, 1.0f, 0f, 0.05f, 1f) : new Mat(0.4f, 0.3f, 0.18f, 0.25f);
+        Mat MatMetal => Neon ? new Mat(0.9f, 1.2f, 1.2f, 0f, 0.05f, 1f) : new Mat(0.85f, 1.1f, 0.35f, 0.2f);
+        Mat MatCloth => Neon ? new Mat(0.4f, 0.4f, 1.8f, 0f, 0.5f, 1f) : new Mat(0.2f, 0.15f, 0.2f, 0.25f);
+        Mat MatStone => Neon ? new Mat(0.6f, 0.5f, 1.4f, 0f, 0.2f, 1f) : new Mat(0.15f, 0.08f, 0.1f, 0.2f);
         Mat MatGlow(float e) => new Mat(0.5f, 0.4f, 0.3f, 0f, e);
         Mat MatGlass => new Mat(0.9f, 1.4f, 0.6f, 0f, 0.05f, 0f, 0.65f);
 
         Color OutlineCol => th.style == Theme.Toon ? th.outline : Color.Lerp(th.outline, Color.black, 0.3f);
-        float HullW => Toonish ? 0.045f : 0f;
+        float HullW => 0f;
 
         /// <summary>A neon body: dark, with its colour glowing at the edges.</summary>
         Color Tone(Color c) => Neon ? Color.Lerp(Color.black, c, 0.38f) : c;
@@ -153,8 +153,8 @@ namespace BalloonSiege
             if (Neon)
             {
                 back.z = 180f;
-                back.Shape(V(0f, cy - hh * 0.05f), V(42f, 42f), th.sun, Draw.SRect, 42f, 0f, 6f, Pat.Rows, 6f, A(th.skyBot, 1f));
-                back.Soft(V(0f, cy - hh * 0.05f), V(80f, 80f), A(th.sun, 0.25f));
+                back.Soft(V(0f, cy - hh * 0.05f), V(90f, 90f), A(th.sun, 0.18f));
+                back.Circle(V(0f, cy - hh * 0.05f), 34f, Color.Lerp(th.sun, th.skyBot, 0.35f));
             }
             else
             {
@@ -188,7 +188,7 @@ namespace BalloonSiege
             dyn.Clear(); dynHull.Clear(); dynGlass.Clear();
             draw.Clear();
             foreach (var b in s.balloons) DrawBalloon(b, s);
-            for (int i = 0; i < 2; i++) if (s.pl[i].active) DrawPlayer(i, s.pl[i], s);
+            for (int i = 0; i < 2; i++) if (s.pl[i].active) DrawHero(i, s.pl[i], s);
             foreach (var sh in s.shots) DrawShot(sh);
             foreach (var d in s.drops) DrawDrop(d);
             foreach (var bl in s.blocks) if (bl.Alive && bl.flash > 0f) dynGlass.AddRounded(M(V3(bl.c.x, bl.c.y, 0f), Vector3.one), V3(bl.h.x + 0.03f, bl.h.y + 0.03f, 0.63f), 0.1f, new Color(1, 1, 1, 0.5f), MatGlow(1f));
@@ -201,7 +201,7 @@ namespace BalloonSiege
             if (dynGlass.Count > 0) Graphics.DrawMesh(dynGlass.Build(), Matrix4x4.identity, glassMat, 0, cam, 0, null, false, false);
             if (Neon)
             {
-                dyn.MirrorInto(mirror, 0.6f);
+                dyn.MirrorInto(mirror, 0.35f);
                 Graphics.DrawMesh(mirror.Build(), Matrix4x4.identity, litMat, 0, cam, 0, null, false, false);
             }
             draw.Submit(cam);
@@ -219,7 +219,7 @@ namespace BalloonSiege
                 hull = tmpHull.Count > 0 ? CopyMesh(tmpHull, key + "h") : null,
                 glass = tmpGlass.Count > 0 ? CopyMesh(tmpGlass, key + "g") : null,
             };
-            if (Neon) { var mb = new Batch("mb"); tmp.MirrorInto(mb, 0.6f); m.mirror = CopyMesh(mb, key + "m"); }
+            if (Neon) { var mb = new Batch("mb"); tmp.MirrorInto(mb, 0.35f); m.mirror = CopyMesh(mb, key + "m"); }
             if (models.Count > 400) models.Clear();
             models[key] = m;
             return m;
@@ -294,8 +294,15 @@ namespace BalloonSiege
             if (b.kind == Kind.Hex) rot = E(Mathf.Sin(b.age * 2f) * 25f, b.age * 90f * Mathf.Sign(b.v.x), b.age * 40f);
             if (b.kind == Kind.Boss) rot = E(0f, Mathf.Clamp(b.v.x, -2f, 2f) * -8f, Mathf.Sin(b.age * 2f) * 6f);
 
+            // a gentle wobble, like a real balloon
+            if (b.kind != Kind.Hex)
+            {
+                float w = Mathf.Sin(b.age * 5.3f + b.p.x * 1.7f) * 0.035f;
+                sx *= 1f + w; sy *= 1f - w;
+            }
             var m = b.kind == Kind.Boss ? BossModel(b.hitFlash > 0f) : BalloonModel(b.size, b.kind);
             DrawModel(m, pos, rot, V3(sx, sy, sx));
+            if (HasFace(b)) BalloonFace(b, pos, s, sx, sy);
 
             if (Neon) { draw.z = r * 0.8f; draw.Soft(b.p, V(r * 2.4f, r * 2.4f), A(th.Balloon(b.size, b.kind), 0.45f)); }
             if (frozen && b.kind != Kind.Ice) dynGlass.Add(Ball, M(pos, V3(r * 1.06f, r * 1.06f, r * 1.06f)), new Color(0.75f, 0.92f, 1f, 0.3f), MatGlass);
@@ -458,95 +465,6 @@ namespace BalloonSiege
             });
         }
 
-        // ------------------------------------------------------------------ players
-        void DrawPlayer(int i, Player p, Sim s)
-        {
-            bool blink = p.inv > 0f && !p.Down && Mathf.Repeat(T * 12f, 1f) < 0.35f;
-            if (blink) return;
-            var oc = Cos.Find(CosOf(i, Cos.Outfit)) ?? Cos.All[0];
-            Color body = Tone(oc.c1), pants = Tone(oc.c2);
-            var skin = Tone(new Color(1f, 0.8f, 0.64f));
-            var cloth = MatCloth; var skinM = Neon ? MatCloth : new Mat(0.3f, 0.25f, 0.2f, Px ? 0f : 0.85f);
-
-            Matrix4x4 root;
-            bool ladder = p.onLadder;
-            float yaw = ladder ? 180f : -p.face * 38f;
-            if (p.Down)
-            {
-                float wob = Mathf.Sin(T * 3f) * 0.06f;
-                root = Matrix4x4.TRS(V3(p.x, p.y + 0.45f + wob, 0f), E(0, 0, p.face * 90f) * E(0, -20f, 0), Vector3.one) * Matrix4x4.Translate(V3(0, -0.5f, 0));
-            }
-            else root = Matrix4x4.TRS(V3(p.x, p.y, 0f), E(0, yaw, 0), Vector3.one);
-
-            float sw = p.Down ? 0f : Mathf.Sin(p.walk) * (ladder ? 0.6f : (p.moveX != 0 || i != me ? 0.7f : 0.2f));
-            void Piece(Vector3 c, Vector3 h, Color col, Mat mat, Matrix4x4 pivot)
-            {
-                var m = pivot * Matrix4x4.Translate(c);
-                if (Px) { dyn.Add(Prims.Cube, m * Matrix4x4.Scale(h), col, mat); return; }
-                float rad = Mathf.Min(Mathf.Min(h.x, h.z) * 0.9f, h.y);
-                dyn.AddRounded(m, h, rad, col, mat);
-                if (HullW > 0f) dynHull.AddRounded(m, h, rad, OutlineCol, default, HullW * 0.7f);
-            }
-            void Ballp(Vector3 c, Vector3 s3, Color col, Mat mat, bool hull)
-            {
-                var m = root * Matrix4x4.TRS(c, Quaternion.identity, s3);
-                dyn.Add(Ball, m, col, mat);
-                if (hull && HullW > 0f) dynHull.AddHull(Ball, m, HullW * 0.7f, OutlineCol);
-            }
-
-            // legs swing from the hips
-            for (int k = -1; k <= 1; k += 2)
-            {
-                var hip = root * Matrix4x4.TRS(V3(k * 0.11f, 0.36f + (ladder ? Mathf.Max(0f, sw * k) * 0.12f : 0f), 0f), E(ladder ? 0f : sw * k * 35f, 0, 0), Vector3.one);
-                Piece(V3(0, -0.17f, 0), V3(0.085f, 0.16f, 0.09f), pants, cloth, hip);
-                Piece(V3(0, -0.31f, -0.05f), V3(0.09f, 0.05f, 0.13f), Tone(new Color(0.25f, 0.18f, 0.15f)), cloth, hip);
-            }
-            // body and belt
-            Piece(V3(0, 0.54f, 0), V3(0.24f, 0.2f, 0.16f), body, cloth, root);
-            Piece(V3(0, 0.37f, 0), V3(0.245f, 0.04f, 0.165f), Tone(new Color(0.2f, 0.15f, 0.12f)), cloth, root);
-            // arms: on a ladder both reach up; otherwise one arm holds the harpoon gun up
-            for (int k = -1; k <= 1; k += 2)
-            {
-                float lift = ladder ? 150f + Mathf.Max(0f, -sw * k) * 25f : (k == 1 ? 150f : -sw * 30f);
-                var sh = root * Matrix4x4.TRS(V3(k * 0.31f, 0.68f, 0f), E(-lift, 0, k * 8f), Vector3.one);
-                Piece(V3(0, -0.15f, 0), V3(0.065f, 0.15f, 0.065f), body, cloth, sh);
-                Piece(V3(0, -0.32f, 0), V3(0.07f, 0.06f, 0.07f), skin, skinM, sh);
-                if (k == 1 && !ladder && !p.Down)
-                {
-                    var gun = sh * Matrix4x4.Translate(V3(0, -0.36f, 0));
-                    dyn.Add(Prims.Cyl, gun * Matrix4x4.TRS(V3(0, -0.12f, 0), Quaternion.identity, V3(0.06f, 0.16f, 0.06f)), Tone(new Color(0.55f, 0.58f, 0.65f)), MatMetal);
-                    dyn.Add(Prims.Cone, gun * Matrix4x4.TRS(V3(0, -0.33f, 0), E(180f, 0, 0), V3(0.05f, 0.06f, 0.05f)), Tone(new Color(0.85f, 0.88f, 0.95f)), MatMetal);
-                }
-            }
-            // head, face, cap
-            Ballp(V3(0, 0.9f, 0), V3(0.2f, 0.2f, 0.2f), skin, skinM, true);
-            if (!ladder)
-            {
-                var eye = Neon ? Color.white : new Color(0.08f, 0.08f, 0.12f);
-                for (int k = -1; k <= 1; k += 2) Ballp(V3(k * 0.07f, 0.92f, -0.18f), V3(0.03f, 0.04f, 0.02f), eye, new Mat(0.9f, 1.5f, 0f, 0f, Neon ? 0.8f : 0f), false);
-                Ballp(V3(0, 0.86f, -0.2f), V3(0.035f, 0.03f, 0.03f), skin, skinM, false);
-            }
-            Ballp(V3(0, 1.0f, 0.01f), V3(0.215f, 0.13f, 0.215f), pants, cloth, true);
-            Piece(V3(0, 0.99f, -0.2f), V3(0.13f, 0.022f, 0.1f), pants, cloth, root);
-
-            if (p.Down)
-            {
-                dynGlass.Add(Prims.Sphere, M(V3(p.x, p.y + 0.5f + Mathf.Sin(T * 3f) * 0.06f, 0f), V3(0.85f, 0.85f, 0.85f)), new Color(0.7f, 0.9f, 1f, 0.18f), MatGlass);
-                for (int k = 0; k < 3; k++)
-                {
-                    float a = T * 4f + k * 2.1f;
-                    dyn.Add(Prims.Cone, M(V3(p.x + Mathf.Cos(a) * 0.35f, p.y + 1.05f + Mathf.Sin(a * 2f) * 0.05f, Mathf.Sin(a) * 0.35f), E(0, a * 60f, 0), V3(0.07f, 0.09f, 0.07f)), new Color(1f, 0.9f, 0.3f), MatGlow(0.8f));
-                }
-            }
-            if (p.shield)
-            {
-                float pulse = 1f + 0.04f * Mathf.Sin(T * 6f);
-                dynGlass.Add(Prims.Sphere, M(V3(p.x, p.y + 0.55f, 0f), V3(0.78f, 0.78f, 0.78f) * pulse), new Color(0.5f, 0.9f, 1f, 0.12f), MatGlass.Glow(0.3f));
-            }
-            if (s.players > 1 && screen == Scr.Play && !p.Down)
-                dyn.Add(Prims.Cone, M(V3(p.x, p.y + 1.45f + Mathf.Sin(T * 4f) * 0.05f, 0f), E(180f, T * 120f, 0), V3(0.12f, 0.1f, 0.12f)), i == me ? th.accent : Color.white, MatGlow(0.6f));
-        }
-
         // ------------------------------------------------------------------ harpoons
         void DrawShot(Shot s)
         {
@@ -644,6 +562,7 @@ namespace BalloonSiege
                     break;
                 case Item.Fruit:
                 {
+                    if (DrawFruit(d, p)) break;
                     var fc = FruitColour(d.fruit);
                     for (int k = -1; k <= 1; k += 2)
                     {
@@ -697,7 +616,8 @@ namespace BalloonSiege
                         draw.Shape(q.p, V(q.size, q.size) * (0.6f + k * 0.9f), new Color(0, 0, 0, 0), Draw.SRect, q.size * (0.6f + k * 0.9f), 0.07f * (1f - k) + 0.01f, 0f, Pat.None, 0.3f, A(q.c, 0.8f * (1f - k)));
                         break;
                     case 0:
-                        dyn.Add(Prims.Cube, M(p3, E(q.rot + q.spin * q.life, q.rot * 2f, q.spin * q.life * 0.5f), V3(sz, sz * 0.7f, sz * 0.5f)), q.c, Neon ? MatGlow(0.8f) : MatBalloon);
+                        // a curled piece of balloon rubber
+                        dyn.Add(Bead, M(p3, E(q.rot + q.spin * q.life, q.rot * 2f, q.spin * q.life * 0.5f), V3(sz * 1.5f, sz * 1.1f, sz * 0.3f)), q.c, Neon ? MatGlow(0.8f) : MatBalloon);
                         break;
                     case 1:
                         dyn.Add(Prims.Cube, M(p3, E(q.rot + q.spin * q.life, q.spin * q.life, 0), V3(sz * 1.3f, sz * 0.7f, 0.01f)), q.c, MatPlastic.Glow(0.2f));
@@ -736,28 +656,29 @@ namespace BalloonSiege
             if (Neon)
             {
                 // a black mirror with a glowing grid running to the horizon
-                sceneGlass.Add(Prims.Cube, M(V3(0, -0.02f, 40f), V3(120f, 0.02f, 46f)), new Color(0.03f, 0.02f, 0.08f, 0.6f), new Mat(0.95f, 1.6f, 0f, 0f, 0f, 0f, 0.1f));
+                sceneGlass.Add(Prims.Cube, M(V3(0, -0.02f, 40f), V3(120f, 0.02f, 46f)), new Color(0.05f, 0.04f, 0.1f, 0.78f), new Mat(0.95f, 1.2f, 0f, 0f, 0f, 0f, 0.1f));
                 scene.Add(Prims.Cube, M(V3(0, -1.0f, -6.05f), V3(120f, 1f, 0.05f)), new Color(0.04f, 0.03f, 0.1f), new Mat(0.5f, 0.5f, 0f, 0f));
                 var gl = th.groundTop;
-                for (int i = -30; i <= 30; i++) scene.Add(Prims.Cube, M(V3(i * 2f, 0.003f, 40f), V3(0.035f, 0.004f, 46f)), gl, MatGlow(Mathf.Abs(i) % 5 == 0 ? 1.4f : 0.8f));
-                for (int k = 0; k < 24; k++) { float z = -5f + k * k * 0.22f; scene.Add(Prims.Cube, M(V3(0, 0.003f, z), V3(120f, 0.004f, 0.035f)), gl, MatGlow(0.9f)); }
-                scene.Add(Prims.Cube, M(V3(0, 0.006f, -2.6f), V3(Sim.HalfW + 0.4f, 0.006f, 0.05f)), th.accent, MatGlow(1.6f));
+                gl = Color.Lerp(gl, th.ground, 0.45f);
+                for (int i = -30; i <= 30; i++) scene.Add(Prims.Cube, M(V3(i * 2f, 0.003f, 40f), V3(0.025f, 0.004f, 46f)), gl, MatGlow(0.45f));
+                for (int k = 0; k < 24; k++) { float z = -5f + k * k * 0.22f; scene.Add(Prims.Cube, M(V3(0, 0.003f, z), V3(120f, 0.004f, 0.025f)), gl, MatGlow(0.45f)); }
+                scene.Add(Prims.Cube, M(V3(0, 0.006f, -2.6f), V3(Sim.HalfW + 0.4f, 0.006f, 0.04f)), th.accent, MatGlow(0.8f));
                 return;
             }
             var mat = MatStone;
-            // the far ground to the horizon
-            scene.Add(Prims.Cube, M(V3(0, -0.55f, 45f), V3(160f, 0.5f, 45f)), Color.Lerp(g, th.far, 0.35f), mat);
-            // the arena: a slab with a top of strips (tiles in the pixel look)
+            float N(int i, int k) { int h = (i * 73856093) ^ (k * 19349663); return ((h >> 4) & 255) / 255f; }
+            // the ground to the horizon
+            scene.Add(Prims.Cube, M(V3(0, -0.55f, 48f), V3(160f, 0.5f, 42f)), Color.Lerp(top, th.far, 0.2f), mat);
+            // the near ground: earth with a top of large soft tiles (very little contrast, easy on the eyes)
             scene.Add(Prims.Cube, M(V3(0, -0.9f, 0.6f), V3(60f, 0.78f, 6.6f)), g, mat);
-            var top2 = Color.Lerp(top, g, th.fest == Fest.Christmas || th.fest == Fest.Summer ? 0.12f : Px ? 0.35f : 0.8f);
-            for (int i = -30; i < 30; i++)
-            {
-                if (Px)
-                    for (int k = -6; k < 7; k++)
-                        scene.Add(Prims.Cube, M(V3(i + 0.5f, -0.07f, k + 0.5f), V3(0.5f, 0.07f, 0.5f)), ((i + k) & 1) == 0 ? top : top2, mat);
-                else
-                    scene.Add(Prims.Cube, M(V3(i + 0.5f, -0.07f, 0.6f), V3(0.5f, 0.07f, 6.6f)), (i & 1) == 0 ? top : top2, MatPlastic);
-            }
+            for (int i = -15; i < 15; i++)
+                for (int k = -3; k < 4; k++)
+                    scene.Add(Prims.Cube, M(V3(i * 2f + 1f, -0.07f, k * 2f + 0.6f), V3(1f, 0.07f, 1f)), Color.Lerp(top, top * 0.93f, N(i, k)), mat);
+            // a paved path under the play area
+            var path = Color.Lerp(top, th.far, th.fest == Fest.Christmas ? 0.15f : 0.55f);
+            for (int i = -11; i < 11; i++)
+                for (int k = -1; k <= 1; k++)
+                    scene.Add(Prims.Cube, M(V3(i + 0.5f, -0.06f + 0.005f * N(i + 50, k), k * 0.9f + 0.3f), V3(0.48f, 0.07f, 0.43f)), Color.Lerp(path, path * 0.92f, N(i + 99, k)), mat);
             if (th.fest == Fest.Christmas)
                 for (int i = 0; i < 14; i++) scene.Add(Prims.Sphere, M(V3(-26f + i * 4.1f, -0.05f, 4.5f + (i % 3)), V3(1.4f, 0.35f, 0.9f)), Color.white, MatPlastic);
         }
@@ -766,32 +687,25 @@ namespace BalloonSiege
         {
             for (int k = -1; k <= 1; k += 2)
             {
-                float x = k * (Sim.HalfW + 0.5f);
-                if (Px)
+                float x = k * (Sim.HalfW + 0.55f);
+                if (Neon)
                 {
-                    for (int i = 0; i < 11; i++)
-                        scene.Add(Prims.Cube, M(V3(x, 0.5f + i, 0.3f), V3(0.45f, 0.5f, 0.6f)), i % 2 == 0 ? th.steel : Color.Lerp(th.steel, Color.black, 0.15f), MatStone);
-                    scene.Add(Prims.Cube, M(V3(x, 11.2f, 0.3f), V3(0.6f, 0.2f, 0.75f)), th.blockEdge, MatStone);
+                    scene.Add(Prims.Cyl, M(V3(x, 5.5f, 0.3f), V3(0.22f, 5.5f, 0.22f)), new Color(0.05f, 0.04f, 0.1f), new Mat(0.9f, 1.4f, 1.2f, 0f, 0f, 0f));
+                    for (int i = 0; i < 6; i++) scene.Add(Prims.Cyl, M(V3(x, 0.3f + i * 2.1f, 0.3f), V3(0.26f, 0.03f, 0.26f)), th.groundTop, MatGlow(0.6f));
+                    scene.Add(Prims.Sphere, M(V3(x, 11.3f, 0.3f), V3(0.28f, 0.28f, 0.28f)), th.accent, MatGlow(0.8f));
+                    continue;
                 }
-                else if (Neon)
+                // a stone column with a base and a capital
+                var c = Color.Lerp(th.steel, th.far, 0.35f);
+                scene.AddRounded(M(V3(x, 0.25f, 0.3f), Vector3.one), V3(0.55f, 0.25f, 0.55f), 0.06f, c * 0.95f, MatStone);
+                scene.Add(Prims.Cyl, M(V3(x, 5.6f, 0.3f), V3(0.36f, 5.1f, 0.36f)), c, MatStone);
+                for (int f = 0; f < 8; f++)
                 {
-                    scene.Add(Prims.Cyl, M(V3(x, 5.5f, 0.3f), V3(0.22f, 5.5f, 0.22f)), new Color(0.05f, 0.04f, 0.1f), new Mat(0.9f, 1.4f, 2f, 0f, 0f, 0f));
-                    for (int i = 0; i < 6; i++) scene.Add(Prims.Cyl, M(V3(x, 0.3f + i * 2.1f, 0.3f), V3(0.26f, 0.04f, 0.26f)), th.groundTop, MatGlow(1.4f));
-                    scene.Add(Prims.Sphere, M(V3(x, 11.3f, 0.3f), V3(0.32f, 0.32f, 0.32f)), th.accent, MatGlow(1.3f));
+                    float a = f * Mathf.PI / 4f;
+                    scene.Add(Prims.Cyl, M(V3(x + Mathf.Cos(a) * 0.35f, 5.6f, 0.3f + Mathf.Sin(a) * 0.35f), V3(0.05f, 5.1f, 0.05f)), c * 0.9f, MatStone);
                 }
-                else
-                {
-                    // candy-cane posts with a ball on top
-                    var c1 = th.fest == Fest.Halloween ? new Color(0.35f, 0.3f, 0.38f) : Color.white;
-                    var c2 = th.fest == Fest.Halloween ? new Color(0.25f, 0.2f, 0.28f) : th.fest == Fest.LunarNewYear ? new Color(1f, 0.8f, 0.2f) : th.accent;
-                    for (int i = 0; i < 22; i++)
-                        scene.Add(Prims.Cyl, M(V3(x, 0.25f + i * 0.5f, 0.3f), V3(0.3f, 0.25f, 0.3f)), i % 2 == 0 ? c1 : c2, MatPlastic);
-                    var m = M(V3(x, 5.5f, 0.3f), V3(0.3f, 5.5f, 0.3f));
-                    if (HullW > 0f) sceneHull.AddHull(Prims.Cyl, m, HullW, OutlineCol);
-                    var bm = M(V3(x, 11f, 0.3f), V3(0.5f, 0.5f, 0.5f));
-                    scene.Add(Prims.Sphere, bm, th.balloons[k > 0 ? 3 : 2], MatBalloon);
-                    if (HullW > 0f) sceneHull.AddHull(Prims.Sphere, bm, HullW, OutlineCol);
-                }
+                scene.AddRounded(M(V3(x, 10.85f, 0.3f), Vector3.one), V3(0.6f, 0.2f, 0.6f), 0.06f, c * 0.95f, MatStone);
+                scene.AddRounded(M(V3(x, 11.15f, 0.3f), Vector3.one), V3(0.7f, 0.12f, 0.7f), 0.05f, c, MatStone);
             }
         }
 
@@ -818,10 +732,10 @@ namespace BalloonSiege
                 for (int f = -1; f <= 1; f += 2)
                 {
                     float z = f * h.z;
-                    scene.Add(Prims.Cube, M(V3(c.x, c.y + h.y, z), V3(h.x, 0.025f, 0.025f)), col, MatGlow(1.5f));
-                    scene.Add(Prims.Cube, M(V3(c.x, c.y - h.y, z), V3(h.x, 0.025f, 0.025f)), col, MatGlow(1.5f));
-                    scene.Add(Prims.Cube, M(V3(c.x - h.x, c.y, z), V3(0.025f, h.y, 0.025f)), col, MatGlow(1.5f));
-                    scene.Add(Prims.Cube, M(V3(c.x + h.x, c.y, z), V3(0.025f, h.y, 0.025f)), col, MatGlow(1.5f));
+                    scene.Add(Prims.Cube, M(V3(c.x, c.y + h.y, z), V3(h.x, 0.025f, 0.025f)), col, MatGlow(0.8f));
+                    scene.Add(Prims.Cube, M(V3(c.x, c.y - h.y, z), V3(h.x, 0.025f, 0.025f)), col, MatGlow(0.8f));
+                    scene.Add(Prims.Cube, M(V3(c.x - h.x, c.y, z), V3(0.025f, h.y, 0.025f)), col, MatGlow(0.8f));
+                    scene.Add(Prims.Cube, M(V3(c.x + h.x, c.y, z), V3(0.025f, h.y, 0.025f)), col, MatGlow(0.8f));
                 }
                 return;
             }
@@ -1038,119 +952,6 @@ namespace BalloonSiege
             float y1 = a > 0f ? 3.5f * Mathf.Sqrt(a) : 0f;
             float y2 = b > 0f ? 2.6f * Mathf.Sqrt(b) : 0f;
             return Mathf.Max(y1, y2) - 0.15f;
-        }
-
-        // ------------------------------------------------------------------ scenery at the sides of the field
-        void Props(int place)
-        {
-            var rnd = new System.Random(place * 31 + th.id.Length * 7);
-            for (int side = -1; side <= 1; side += 2)
-                for (int i = 0; i < 5; i++)
-                {
-                    float x = side * (12.2f + i * 2.9f + (float)rnd.NextDouble() * 1.2f);
-                    float z = -1.5f + (float)rnd.NextDouble() * 5f + i * 0.8f;
-                    float s = 0.8f + (float)rnd.NextDouble() * 0.5f;
-                    Prop(V3(x, 0f, z), s, i, rnd);
-                }
-        }
-
-        void Prop(Vector3 at, float s, int i, System.Random rnd)
-        {
-            var I = Quaternion.identity;
-            void P(Prim p, Vector3 c, Vector3 h, Color col, Mat mat, Quaternion? q = null, bool hull = true)
-            {
-                if (Px && p == Prims.Sphere) p = Prims.LowSphere;
-                if (Px && p == Prims.Cyl) p = Prims.Cube;
-                var m = Matrix4x4.TRS(at + c * s, q ?? I, h * s);
-                scene.Add(p, m, col, mat);
-                if (hull && HullW > 0f) sceneHull.AddHull(p, m, HullW, OutlineCol);
-            }
-            var wood = Tone(new Color(0.5f, 0.33f, 0.2f));
-            switch (th.fest)
-            {
-                case Fest.Christmas:
-                    if (i % 3 == 2)
-                    {   // a snowman
-                        P(Prims.Sphere, V3(0, 0.6f, 0), V3(0.65f, 0.6f, 0.65f), Color.white, MatPlastic);
-                        P(Prims.Sphere, V3(0, 1.45f, 0), V3(0.45f, 0.42f, 0.45f), Color.white, MatPlastic);
-                        P(Prims.Sphere, V3(0, 2.05f, 0), V3(0.3f, 0.3f, 0.3f), Color.white, MatPlastic);
-                        P(Prims.Cone, V3(0, 2.05f, -0.4f), V3(0.06f, 0.16f, 0.06f), new Color(1f, 0.5f, 0.1f), MatPlastic, E(-90, 0, 0), false);
-                        P(Prims.Cyl, V3(0, 2.4f, 0), V3(0.24f, 0.18f, 0.24f), new Color(0.1f, 0.1f, 0.12f), MatPlastic);
-                    }
-                    else
-                    {   // a pine tree with lights
-                        P(Prims.Cyl, V3(0, 0.4f, 0), V3(0.15f, 0.4f, 0.15f), wood, MatCloth);
-                        for (int k = 0; k < 3; k++) P(Prims.Cone, V3(0, 1.2f + k * 0.8f, 0), V3(1.1f - k * 0.28f, 0.7f, 1.1f - k * 0.28f), new Color(0.15f, 0.45f, 0.25f), MatPlastic);
-                        P(Prims.Sphere, V3(0, 3.35f, 0), V3(0.16f, 0.16f, 0.16f), new Color(1f, 0.85f, 0.3f), MatGlow(1.5f), null, false);
-                        for (int k = 0; k < 7; k++) { float a = k * 1.7f; P(Prims.Sphere, V3(Mathf.Cos(a) * (0.8f - k * 0.08f), 1.0f + k * 0.3f, Mathf.Sin(a) * 0.6f - 0.2f), V3(0.08f, 0.08f, 0.08f), th.balloons[k % 4], MatGlow(1.2f), null, false); }
-                    }
-                    break;
-                case Fest.Halloween:
-                    if (i % 2 == 0)
-                    {   // a gravestone and a glowing pumpkin
-                        P(Prims.Cube, V3(0, 0.55f, 0), V3(0.45f, 0.55f, 0.12f), new Color(0.45f, 0.43f, 0.5f), MatStone, E(0, 0, (float)rnd.NextDouble() * 10f - 5f));
-                        P(Prims.Sphere, V3(0.8f, 0.3f, -0.3f), V3(0.38f, 0.3f, 0.38f), new Color(1f, 0.55f, 0.1f), MatPlastic.Glow(0.25f));
-                    }
-                    else
-                    {   // a bare tree
-                        P(Prims.Cyl, V3(0, 1.2f, 0), V3(0.16f, 1.2f, 0.16f), new Color(0.2f, 0.15f, 0.12f), MatCloth);
-                        for (int k = 0; k < 4; k++) P(Prims.Cyl, V3((k % 2 == 0 ? -1 : 1) * 0.4f, 1.4f + k * 0.35f, 0), V3(0.06f, 0.5f, 0.06f), new Color(0.2f, 0.15f, 0.12f), MatCloth, E(0, 0, (k % 2 == 0 ? 50f : -50f)));
-                    }
-                    break;
-                case Fest.LunarNewYear:
-                    P(Prims.Cyl, V3(0, 1.3f, 0), V3(0.08f, 1.3f, 0.08f), new Color(0.6f, 0.1f, 0.1f), MatPlastic);
-                    P(Prims.Cube, V3(0.4f, 2.55f, 0), V3(0.45f, 0.04f, 0.04f), new Color(0.6f, 0.1f, 0.1f), MatPlastic);
-                    P(Prims.Sphere, V3(0.75f, 2.1f, 0), V3(0.36f, 0.3f, 0.36f), new Color(0.95f, 0.12f, 0.12f), MatPlastic.Glow(0.6f));
-                    break;
-                case Fest.Summer:
-                    // a palm tree
-                    for (int k = 0; k < 6; k++) P(Prims.Cyl, V3(k * 0.08f, 0.25f + k * 0.5f, 0), V3(0.16f - k * 0.01f, 0.26f, 0.16f - k * 0.01f), new Color(0.6f, 0.45f, 0.3f), MatCloth, E(0, 0, -8f));
-                    for (int k = 0; k < 6; k++) { float a = k * 60f; P(Prims.Sphere, V3(0.5f, 3.1f, 0) + E(0, a, 0) * V3(0.9f, -0.2f, 0), V3(1.0f, 0.12f, 0.3f), new Color(0.25f, 0.65f, 0.3f), MatPlastic, E(0, a, -20f)); }
-                    if (i % 2 == 0) P(Prims.Sphere, V3(-0.8f, 0.3f, -0.6f), V3(0.3f, 0.3f, 0.3f), new Color(1f, 0.4f, 0.3f), MatBalloon);
-                    break;
-                case Fest.Easter:
-                    if (i % 2 == 0) P(Prims.Sphere, V3(0, 0.55f, 0), V3(0.45f, 0.58f, 0.45f), th.balloons[i % 4], MatBalloon);
-                    for (int k = 0; k < 3; k++)
-                    {
-                        var fx = V3(0.7f + k * 0.35f, 0, -0.3f + k * 0.2f);
-                        P(Prims.Cyl, fx + V3(0, 0.35f, 0), V3(0.03f, 0.35f, 0.03f), new Color(0.3f, 0.6f, 0.25f), MatCloth, null, false);
-                        P(Prims.Sphere, fx + V3(0, 0.75f, 0), V3(0.16f, 0.16f, 0.1f), th.balloons[(k + i) % 4], MatPlastic);
-                        P(Prims.Sphere, fx + V3(0, 0.75f, -0.08f), V3(0.06f, 0.06f, 0.05f), new Color(1f, 0.85f, 0.3f), MatPlastic, null, false);
-                    }
-                    break;
-                case Fest.Valentine:
-                    P(Prims.Cyl, V3(0, 0.9f, 0), V3(0.08f, 0.9f, 0.08f), Color.white, MatPlastic);
-                    for (int k = -1; k <= 1; k += 2) P(Prims.Sphere, V3(k * 0.32f, 2.15f, 0), V3(0.45f, 0.45f, 0.35f), th.balloons[2 + (i % 2)], MatBalloon);
-                    P(Prims.Cone, V3(0, 1.75f, 0), V3(0.72f, 0.48f, 0.32f), th.balloons[2 + (i % 2)], MatBalloon, E(0, 0, 180f));
-                    break;
-                default:
-                    if (Neon)
-                    {
-                        P(Prims.Pyramid, V3(0, 1.3f, 0), V3(0.7f, 1.3f, 0.7f), new Color(0.05f, 0.04f, 0.1f), new Mat(0.9f, 1.4f, 2.2f, 0f, 0f, 0f), null, false);
-                        P(Prims.Cube, V3(0, 0.02f, 0), V3(0.75f, 0.02f, 0.75f), th.balloons[i % 4], MatGlow(1.5f), null, false);
-                        P(Prims.Sphere, V3(0, 2.75f, 0), V3(0.12f, 0.12f, 0.12f), th.balloons[i % 4], MatGlow(2f), null, false);
-                    }
-                    else if (Px)
-                    {   // a blocky tree
-                        P(Prims.Cube, V3(0, 0.7f, 0), V3(0.22f, 0.7f, 0.22f), new Color(0.45f, 0.3f, 0.18f), MatCloth);
-                        var leaf = new Color(0.3f, 0.65f, 0.3f);
-                        P(Prims.Cube, V3(0, 1.8f, 0), V3(0.8f, 0.5f, 0.8f), leaf, MatCloth);
-                        P(Prims.Cube, V3(0, 2.5f, 0), V3(0.5f, 0.3f, 0.5f), Color.Lerp(leaf, Color.white, 0.15f), MatCloth);
-                        if (i % 2 == 1) P(Prims.Cube, V3(1f, 0.25f, -0.4f), V3(0.35f, 0.25f, 0.35f), new Color(0.35f, 0.6f, 0.3f), MatCloth);
-                    }
-                    else
-                    {   // lollipop trees and candy mushrooms
-                        P(Prims.Cyl, V3(0, 0.9f, 0), V3(0.07f, 0.9f, 0.07f), Color.white, MatPlastic);
-                        var cc = th.balloons[i % 4];
-                        P(Prims.Sphere, V3(0, 2.2f, 0), V3(0.65f, 0.65f, 0.25f), cc, MatBalloon);
-                        if (i % 2 == 0)
-                        {
-                            P(Prims.Cyl, V3(1f, 0.25f, -0.5f), V3(0.12f, 0.25f, 0.12f), Color.white, MatPlastic);
-                            P(Prims.Sphere, V3(1f, 0.5f, -0.5f), V3(0.4f, 0.25f, 0.4f), th.accent, MatBalloon);
-                        }
-                    }
-                    break;
-            }
         }
 
         // ------------------------------------------------------------------ clouds: cached puffs that drift

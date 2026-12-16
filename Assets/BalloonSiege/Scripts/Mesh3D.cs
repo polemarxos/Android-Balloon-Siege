@@ -9,6 +9,7 @@ namespace BalloonSiege
     {
         public Vector3[] v, n;
         public int[] t;
+        public Color[] c;      // optional colour per vertex (baked models)
     }
 
     /// <summary>How a surface reacts to light. Stored per vertex, so a whole frame is one mesh.</summary>
@@ -238,7 +239,7 @@ namespace BalloonSiege
             {
                 v.Add(m.MultiplyPoint3x4(p.v[i]));
                 n.Add(nm.MultiplyVector(p.n[i]).normalized);
-                c.Add(colour != null ? colour(p.v[i]) : col);
+                c.Add(p.c != null ? p.c[i] * col : colour != null ? colour(p.v[i]) : col);
                 m1.Add(mat.a); m2.Add(mat.b);
             }
             for (int i = 0; i < p.t.Length; i++) t.Add(b + p.t[i]);

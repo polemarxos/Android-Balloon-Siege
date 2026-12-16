@@ -291,7 +291,7 @@ namespace BalloonSiege
             float hw = (bw - 20f) * 0.5f, ry = by + 290f;
             if (Btn(new Rect(bx, ry, hw, 88), "STAGES", 1, 32)) { pickForRoom = false; Go(Scr.Map); }
             if (Btn(new Rect(bx + hw + 20, ry, hw, 88), "THEMES", 1, 32)) Go(Scr.Themes);
-            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 0; Go(Scr.Shop); }
+            if (Btn(new Rect(bx, ry + 106, hw, 88), "SHOP", 1, 32)) { shopKind = 1; Go(Scr.Shop); }
             if (Btn(new Rect(bx + hw + 20, ry + 106, hw, 88), "AWARDS " + Achievements.DoneCount() + "/" + Achievements.All.Length, 1, 28)) Go(Scr.Awards);
             if (Btn(new Rect(bx, ry + 212, hw, 76), "HOW TO PLAY", 2, 26)) Go(Scr.Help);
             if (Btn(new Rect(bx + hw + 20, ry + 212, hw, 76), "SETTINGS", 2, 26)) Go(Scr.Settings);
@@ -482,9 +482,9 @@ namespace BalloonSiege
             }
             ReleaseHeaderClick();
             Box(new Rect(0, ContentTop - 20f, VW, 116f), A(th.bg, 0.96f), 0);
-            float tw = (w - 40f) / 3f;
-            for (int k = 0; k < 3; k++)
-                if (Btn(new Rect(x0 + k * (tw + 20f), ContentTop, tw, 74), Cos.KindNames[k], shopKind == k ? 0 : 2, 30)) { shopKind = k; scroll = 0f; }
+            float tw = (w - 20f) / 2f;
+            for (int k = 1; k < 3; k++)
+                if (Btn(new Rect(x0 + (k - 1) * (tw + 20f), ContentTop, tw, 74), Cos.KindNames[k], shopKind == k ? 0 : 2, 30)) { shopKind = k; scroll = 0f; }
             Header("SHOP", () => Go(Scr.Title));
             GoldChip(R0, safeTop + 30f);
         }
@@ -590,7 +590,7 @@ namespace BalloonSiege
             string[] sz = { "SMALL", "NORMAL", "BIG" };
             if (Btn(new Rect(x, y, w, 90), "BUTTON SIZE: " + sz[Save.PadSize], 1, 32)) Save.PadSize = (Save.PadSize + 1) % 3;
             y += 120f;
-            Txt(new Rect(x, y, w, 60), "Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
+            Txt(new Rect(x, y, w, 60), "3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
             Save.Flush();
         }
 
@@ -755,7 +755,7 @@ namespace BalloonSiege
 
             if (partnerGone) { Overlay("YOUR MATE LEFT", "The game can't go on without them.", "MENU", null, () => LeaveGame(), null); return; }
             if (s.over) { GameOverPanel(s); return; }
-            if (s.cleared && s.clearT > 0.9f || (mode == Mode.Guest && s.cleared)) { ClearPanel(s); return; }
+            if (s.cleared && s.clearT > 1.8f) { ClearPanel(s); return; }
             if (paused)
             {
                 if (mode == Mode.Solo) Overlay("PAUSED", "", "RESUME", "RESTART", () => paused = false, () => { paused = false; Retry(); }, "QUIT", () => QuitToMenu());
@@ -892,12 +892,15 @@ namespace BalloonSiege
             int stars = clearStars;
             for (int q = 0; q < 3; q++)
             {
-                float k = Mathf.Clamp01((s.clearT - 0.9f - q * 0.25f) * 4f);
+                float k = Mathf.Clamp01((s.clearT - 1.9f - q * 0.25f) * 4f);
                 float sz = 96f * (q < stars ? 0.6f + 0.4f * k : 1f);
                 var sr = new Rect(r.center.x - 160 + q * 160 - sz * 0.5f, r.y + 175 - sz * 0.5f, sz, sz);
                 Tex(sr, starTex, q < stars && k > 0f ? new Color(1f, 0.8f, 0.2f) : A(tc, 0.2f));
             }
-            Txt(new Rect(r.x, r.y + 240, w, 46), "Time bonus " + (Mathf.CeilToInt(s.timeLeft) * 20).ToString("N0") + "   ·   +" + (15 + 3 * s.stage) * (s.boss ? 2 : 1) + " gold", 30, tc);
+            float cnt = Mathf.Clamp01((s.clearT - 2.2f) / 1.0f);
+            cnt = 1f - (1f - cnt) * (1f - cnt);
+            int bonusNow = Mathf.RoundToInt(Mathf.CeilToInt(s.timeLeft) * 20 * cnt), goldNow = Mathf.RoundToInt((15 + 3 * s.stage) * (s.boss ? 2 : 1) * cnt);
+            Txt(new Rect(r.x, r.y + 240, w, 46), "Time bonus " + bonusNow.ToString("N0") + "   ·   +" + goldNow + " gold", 30, tc);
             string sc = s.players > 1 ? "You " + s.pl[me].score.ToString("N0") + "  ·  " + PartnerName + " " + s.pl[1 - me].score.ToString("N0") : "Score " + s.pl[0].score.ToString("N0");
             Txt(new Rect(r.x, r.y + 290, w, 46), sc, 30, A(tc, 0.85f));
             float bw = (w - 80f) * 0.5f, by = r.y + 380;

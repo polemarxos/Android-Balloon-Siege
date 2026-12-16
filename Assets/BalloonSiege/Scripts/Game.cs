@@ -91,6 +91,9 @@ namespace BalloonSiege
             PointerUpdate();
             KeyboardUpdate();
 
+            if (slowmo > 0f) slowmo -= dt;
+            float simDt = dt * TimeScale;
+            if (hitStop > 0f) { hitStop -= dt; simDt = 0f; }
             if (screen != Scr.Play)
             {
                 demo.Step(dt);
@@ -106,14 +109,14 @@ namespace BalloonSiege
                 PlayInput();
                 bool frozen = paused || partnerGone || banner > 0.9f;
                 if (mode == Mode.Guest) GuestStep(dt);
-                else if (!frozen) { sim.Step(dt); AfterStep(); }
+                else if (!frozen) { sim.Step(simDt); AfterStep(); }
                 if (mode == Mode.Host) HostSend(dt);
                 Feedback();
                 Points();
                 Screen.sleepTimeout = SleepTimeout.NeverSleep;
             }
             else Screen.sleepTimeout = SleepTimeout.SystemSetting;
-            Particles(dt);
+            Particles(simDt > 0f ? simDt : dt * 0.05f);
             TickToasts(dt);
             QuickJoinTick(dt);
         }
@@ -155,8 +158,32 @@ namespace BalloonSiege
             var rot = Quaternion.Euler(Pitch, 0f, 0f);
             var target = new Vector3(offX, midY, 0f);
             var sh = shake > 0f ? Random.insideUnitCircle * shake : Vector2.zero;
+            var pos = target - rot * Vector3.forward * camDist;
+            if (screen == Scr.Play)
+            {
+                // stage intro: the camera starts on the landmark and sweeps down to the stage
+                if (introCam && banner <= 0.6f) introCam = false;
+                if (introCam)
+                {
+                    float k = Mathf.Clamp01((banner - 0.6f) / 1.8f);
+                    k = k * k * (3f - 2f * k);
+                    var iPos = new Vector3(-5f, 6.5f, -6f);
+                    var iRot = Quaternion.LookRotation(new Vector3(3f, 6.5f, 11f) - iPos);
+                    pos = Vector3.Lerp(pos, iPos, k);
+                    rot = Quaternion.Slerp(rot, iRot, k);
+                }
+                // stage clear: move in on the cheering hero
+                if (sim.cleared)
+                {
+                    float k = Mathf.Clamp01(sim.clearT / 1.4f);
+                    k = k * k * (3f - 2f * k) * 0.5f;
+                    var h = sim.pl[me];
+                    var hPos = new Vector3(h.x, h.y + 0.9f, 0f) - rot * Vector3.forward * (camDist * 0.4f);
+                    pos = Vector3.Lerp(pos, hPos, k);
+                }
+            }
             cam.transform.rotation = rot;
-            cam.transform.position = target - rot * Vector3.forward * camDist + new Vector3(sh.x, sh.y, 0f);
+            cam.transform.position = pos + new Vector3(sh.x, sh.y, 0f);
             ppu = 1f / perPx;
         }
 
@@ -328,6 +355,7 @@ namespace BalloonSiege
             particles.Clear(); toasts.Clear();
             screen = Scr.Play;
             banner = 2.4f;
+            introCam = true;
             stickFinger = fireFinger = -1;
             myTaps = 0; sentTaps = 0;
             for (int i = 0; i < 2; i++) sim.pl[i].fireTaps = sim.pl[i].tapsUsed = 0;
@@ -627,7 +655,7 @@ namespace BalloonSiege
             bool mine = e.o == me;
             switch (e.type)
             {
-                case Ev.Shoot: Sfx.I.Play(e.o == 1 ? "vulcan" : "shoot", e.a == me ? 0.8f : 0.45f); break;
+                case Ev.Shoot: Sfx.I.Play(e.o == 1 ? "vulcan" : "shoot", e.a == me ? 0.8f : 0.45f); HeroShot(e.a); break;
                 case Ev.Pop:
                 {
                     int size = e.a % 8, kind = e.a / 8;
@@ -635,7 +663,9 @@ namespace BalloonSiege
                     Sfx.I.Play("pop", 0.9f, 1.25f - size * 0.14f + Random.Range(-0.04f, 0.04f));
                     Burst(pos, c, 10 + size * 5, EffectStyle(e.o));
                     Flash(pos, c, Sim.Radius[size] * 1.6f);
-                    if (size >= 2) Shake(0.06f);
+                    if (size >= 2) { Shake(0.08f); hitStop = 0.045f; }
+                    Flash(pos, Color.white, Sim.Radius[size] * 2.4f);
+                    if (sim.balloons.Count == 0 && !sim.boss) { slowmo = 0.9f; Shake(0.15f); }
                     if (mine)
                     {
                         Award(Achievements.Add("pops"));
@@ -699,7 +729,7 @@ namespace BalloonSiege
                     Burst(pos, th.Balloon(3, Kind.Boss), 10, EffectStyle(e.o));
                     break;
                 case Ev.BossDown:
-                    Sfx.I.Play("bossdown"); Shake(0.4f); Haptics.Pulse(60);
+                    Sfx.I.Play("bossdown"); Shake(0.4f); Haptics.Pulse(60); slowmo = 1.2f;
                     Burst(pos, th.Balloon(3, Kind.Boss), 50, 6); Flash(pos, Color.white, 4f);
                     Toast(sim.bossName + " is popped!", 2.4f);
                     if (!shots)
@@ -869,7 +899,9 @@ namespace BalloonSiege
             shake = Mathf.MoveTowards(shake, 0f, dt * 1.2f);
         }
 
-        float shake;
+        float shake, slowmo, hitStop;
+        float TimeScale => slowmo > 0f ? 0.3f : 1f;
+        bool introCam;
         void Shake(float a) { shake = Mathf.Min(0.35f, Mathf.Max(shake, a)); }
     }
 }

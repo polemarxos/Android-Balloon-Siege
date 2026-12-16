@@ -83,7 +83,7 @@ namespace BalloonSiege
             new Achievement { id = "clears", name = "Tourist", desc = "Clear 10 stages", goal = 10, gold = 100 },
             new Achievement { id = "clears2", name = "Globetrotter", desc = "Clear 100 stages", goal = 100, gold = 500 },
             new Achievement { id = "places", name = "Postcards", desc = "Reach 5 places", goal = 5, gold = 200 },
-            new Achievement { id = "tour", name = "World Tour", desc = "Clear stage 50 (Golden Hero outfit)", goal = 1, gold = 1000 },
+            new Achievement { id = "tour", name = "World Tour", desc = "Clear stage 50", goal = 1, gold = 1000 },
             new Achievement { id = "boss1", name = "Bloat Buster", desc = "Beat King Bloat", goal = 1, gold = 150 },
             new Achievement { id = "boss5", name = "Boss Popper", desc = "Beat all 5 bosses (Gold chain wire)", goal = 5, gold = 600 },
             new Achievement { id = "chain5", name = "Combo", desc = "A x5 chain", goal = 5, gold = 80 },

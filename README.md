@@ -14,6 +14,9 @@ A Pang-style arcade game for Android (landscape) in Unity 6. Your harpoon shoots
 - **Themes**: Pixel World Tour, Neon Arcade, Candy Toon, plus 6 seasonal event themes (Christmas ornaments, Easter eggs, Valentine's hearts, Halloween pumpkins, Chinese New Year lanterns, Summer beach balls) on the same dates as the other games. While an event is on, its theme is open to everyone; scoring 20,000 points during the event keeps it for good.
 - **Gold, shop and awards**: gold from cleared stages, points (10 per 1,000), gold balloons and coins. The shop sells outfits, harpoon wires and pop effects. 23 awards pay gold, and some unlock special items (Golden Hero outfit, Gold chain wire, Fireworks pops).
 
+## Art (0.3.0)
+Characters and scenery are free CC0 models by Kenney (kenney.nl): Mini Characters (hero `character-male-e`, co-op mate `character-female-b`, 16 animations), Nature Kit, Holiday Kit, Graveyard Kit and Food Kit. `tools/bake_models.py` turns the glTF files into small `.bytes` files in `Resources/Models` (triangles with a colour per vertex; characters as one part per bone plus their animations sampled at 30 fps). The game draws them with its own lit shader in its batched meshes (`Scripts/Model3D.cs`, `Scripts/Game.Hero.cs`).
+
 ## Graphics (0.2.0)
 A real 3D stage around the flat play plane: perspective camera under the top bar, one directional light with soft shadows, a distance haze, cartoon outlines (inverted hulls) for the Toon looks and a reflective floor for Neon. Shaders: `Resources/Lit.shader`, `Glass.shader` (surface shaders sharing `SiegeLight.cginc`) and `Outline.shader`; colours and material values are stored per vertex so the stage, the hero, harpoons, items and bits are a few batched meshes (`Scripts/Mesh3D.cs`), and balloons are cached models.
 

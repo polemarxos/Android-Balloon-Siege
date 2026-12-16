@@ -68,7 +68,7 @@ namespace BalloonSiege
             Festival.Force = null;
         }
 
-        static readonly int[] ShotStages = { 1, 8, 13, 17, 24, 27, 33, 38, 44 };
+        static readonly int[] ShotStages = { 8, 13, 22, 17, 24, 27, 33, 38, 44 };
 
         IEnumerator ShotsRun(string dir)
         {
@@ -90,12 +90,12 @@ namespace BalloonSiege
                 if (i < 3) File.Copy(Path.Combine(dir, name), Path.Combine(dir, (i + 2) + ".jpg"), true);
             }
 
-            // every place once, in the pixel look
+            // every place once, by day and at night
             for (int p = 0; p < Stages.Places.Length; p++)
-                yield return Play(dir, "place" + p + ".jpg", p % 3, p * 5 + 3, 90);
+                yield return Play(dir, "place" + p + ".jpg", p % 2, p * 5 + 3, 90);
 
             // a boss stage
-            yield return Play(dir, "boss.jpg", 2, 10, 120);
+            yield return Play(dir, "boss.jpg", 0, 10, 120);
             yield return Play(dir, "boss_neon.jpg", 1, 30, 120);
 
             // co-op: two players, one of them knocked down waiting for help
@@ -120,7 +120,7 @@ namespace BalloonSiege
             yield return Frames(20);
             yield return Capture(dir, "6.jpg");
 
-            screen = Scr.Shop; shopKind = 0; scroll = 0f;
+            screen = Scr.Shop; shopKind = 1; scroll = 0f;
             yield return Frames(20);
             yield return Capture(dir, "7.jpg");
 
@@ -140,12 +140,21 @@ namespace BalloonSiege
             yield return Frames(10);
             yield return Capture(dir, "help.jpg");
 
-            // the stage clear panel
-            Save.Theme = 2; th = Theme.Current;
+            // the stage intro: the camera sweeps from the landmark, the hero runs in
+            Save.Theme = 0; th = Theme.Current;
+            StartSolo(3);
+            yield return Frames(14);
+            yield return Capture(dir, "intro.jpg");
+            yield return Frames(22);
+            yield return Capture(dir, "intro2.jpg");
+
+            // stage clear: the hero cheers, then the panel counts up
             StartSolo(4); banner = 0f;
             shotKeep = true;
             sim.balloons.Clear();
-            yield return Frames(70);
+            yield return Frames(40);
+            yield return Capture(dir, "victory.jpg");
+            yield return Frames(100);
             yield return Capture(dir, "clear.jpg");
             shotKeep = false;
 
