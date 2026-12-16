@@ -43,7 +43,7 @@ namespace BalloonSiege
                 if (post == null) { post = cam.gameObject.GetComponent<PostFX>(); if (post == null) post = cam.gameObject.AddComponent<PostFX>(); }
                 post.enabled = q > 0;
                 post.bloom = q > 0;
-                post.intensity = q == 2 ? 0.6f : 0.45f;
+                post.intensity = q == 2 ? 0.38f : 0.3f;
             }
             Shader.SetGlobalVector("_SiegeQ", new Vector4(q == 0 ? 0.6f : 1f, q == 2 ? 1f : q == 1 ? 0.6f : 0f, 0f, 0f));
             lightKey = "";
@@ -53,8 +53,9 @@ namespace BalloonSiege
         void GradeFor(int place)
         {
             if (post == null) return;
-            post.threshold = Neon ? 0.62f : th.night ? 0.72f : 0.85f;
-            post.saturation = Neon ? 1.12f : th.night ? 1.02f : 1.1f;
+            bool snowy = th.fest == Fest.Christmas || th.deco == Theme.DSnow;
+            post.threshold = Neon ? 0.68f : snowy ? 0.97f : th.night ? 0.82f : 0.92f;
+            post.saturation = Neon ? 1.1f : th.night ? 1.02f : 1.08f;
             post.contrast = th.night ? 1.04f : 1.06f;
             post.lift = th.night ? 0.015f : 0f;
             post.vignette = vigBase = Neon ? 0.3f : 0.2f;
@@ -134,7 +135,7 @@ namespace BalloonSiege
                 case Hazard.Ice:
                     // a shiny ice sheet over the play area
                     for (int i = -10; i < 10; i++)
-                        scene.Add(Prims.Cube, M(V3(i + 0.5f, 0.005f, 0.3f), V3(0.49f, 0.012f, 1.2f)), Color.Lerp(new Color(0.82f, 0.93f, 1f), Color.white, (i & 1) * 0.15f), new Mat(0.95f, 1.6f, 0.5f, 0f, 0.04f));
+                        scene.Add(Prims.Cube, M(V3(i + 0.5f, 0.005f, 0.3f), V3(0.49f, 0.012f, 1.2f)), Color.Lerp(new Color(0.66f, 0.82f, 0.94f), new Color(0.75f, 0.88f, 0.98f), (i & 1)), new Mat(0.9f, 0.7f, 0.25f, 0f));
                     break;
                 case Hazard.Sand:
                     for (int k = 0; k + 1 < d.sand.Count; k += 2)

@@ -631,7 +631,7 @@ namespace BalloonSiege
             string[] q = { "LOW", "MEDIUM", "HIGH" };
             if (Btn(new Rect(x, y, w, 90), "GRAPHICS: " + q[Save.Quality], 1, 32)) { Save.Quality = (Save.Quality + 1) % 3; ApplyQuality(); Note(Save.Quality == 0 ? "Low: smooth on older phones" : Save.Quality == 1 ? "Medium: balanced" : "High: every effect on"); }
             y += 120f;
-            Txt(new Rect(x, y, w, 60), "Music: Juhani Junkala (CC0). Sounds: Kenney, AntumDeluge and OpenGameArt (CC0). 3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
+            Txt(new Rect(x, y, w, 150), "Music: Juhani Junkala (CC0). Sounds: Kenney, AntumDeluge and OpenGameArt (CC0). 3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
             Save.Flush();
         }
 

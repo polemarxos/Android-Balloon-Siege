@@ -105,7 +105,7 @@ void SiegeSurf(Input IN, inout SurfaceOutputSiege o)
     half3 rimCol = lerp(half3(1, 1, 1), IN.color.rgb, IN.mat2.y);
     o.Emission = IN.color.rgb * IN.mat2.x + rimCol * pow(rim, 3.0) * IN.mat.z;
     // shiny things mirror the sky (more at the edges)
-    half refl = IN.mat.x * IN.mat.y * _SiegeQ.x;
+    half refl = IN.mat.x * IN.mat.y * _SiegeQ.x * saturate(IN.color.a * 1.4);
     if (refl > 0.01)
     {
         half3 R = reflect(-V, N);

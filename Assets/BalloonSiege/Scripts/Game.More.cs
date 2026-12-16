@@ -122,7 +122,7 @@ namespace BalloonSiege
                 if (o.downT > 0f && !p.Down)
                 {
                     var g = WorldToGui(new Vector2(o.x, o.y + 2.3f + Mathf.Sin(Time.time * 6f) * 0.15f));
-                    TxtO(new Rect(g.x - 150, g.y - 40, 300, 60), "HELP! " + Mathf.CeilToInt(o.downT), 32, new Color(1f, 0.6f, 0.65f), Ink, TextAnchor.MiddleCenter, Head);
+                    TxtO(new Rect(g.x - 200, g.y - 50, 400, 80), "HELP! " + Mathf.CeilToInt(o.downT), 48, new Color(1f, 0.6f, 0.65f), Ink, TextAnchor.MiddleCenter, Head);
                     var me3 = WorldToGui(new Vector2(p.x, p.y + 2.4f));
                     var d = (g - me3);
                     if (d.magnitude > 160f)
@@ -132,7 +132,7 @@ namespace BalloonSiege
                         float ang = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
                         var m = GUI.matrix;
                         GUIUtility.RotateAroundPivot(ang, at * gs);
-                        TxtO(new Rect(at.x - 40, at.y - 40, 80, 80), ">", 64, new Color(1f, 0.6f, 0.65f), Ink, TextAnchor.MiddleCenter, Head);
+                        TxtO(new Rect(at.x - 50, at.y - 50, 100, 100), ">", 84, new Color(1f, 0.6f, 0.65f), Ink, TextAnchor.MiddleCenter, Head);
                         GUI.matrix = m;
                     }
                 }

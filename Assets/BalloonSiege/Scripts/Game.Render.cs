@@ -360,7 +360,7 @@ namespace BalloonSiege
 
             if (Neon) { draw.z = r * 0.8f; draw.Soft(b.p, V(r * 2.4f, r * 2.4f), A(th.Balloon(b.size, b.kind), 0.45f)); }
             if (frozen && b.kind != Kind.Ice) dynGlass.Add(Ball, M(pos, V3(r * 1.06f, r * 1.06f, r * 1.06f)), new Color(0.75f, 0.92f, 1f, 0.3f), MatGlass);
-            if (b.kind == Kind.Boss && b.hitFlash > 0f) dynGlass.Add(Prims.Sphere, M(pos, V3(r * 1.03f, r * 1.03f, r * 1.03f)), new Color(1, 1, 1, 0.45f), MatGlow(1f));
+            if (b.kind == Kind.Boss && b.hitFlash > 0f) dynGlass.Add(Prims.Sphere, M(pos, V3(r * 1.03f, r * 1.03f, r * 1.03f)), new Color(1, 1, 1, 0.28f), MatGlow(0.35f));
             switch (b.kind)
             {
                 case Kind.Bomb:
@@ -404,9 +404,9 @@ namespace BalloonSiege
                         return;
                     }
                     case Kind.Ice:
-                        tmpGlass.Add(Prims.Sphere, M(Vector3.zero, V3(r, r, r)), new Color(0.75f, 0.93f, 1f, 0.35f), MatGlass);
+                        tmpGlass.Add(Prims.Sphere, M(Vector3.zero, V3(r, r, r)), new Color(0.55f, 0.8f, 0.98f, 0.38f), MatGlass);
                         for (int k = 0; k < 4; k++)
-                            tmp.Add(Prims.Hex, M(V3(0, 0, 0), E(k * 47f, k * 70f, k * 31f), V3(r * 0.16f, r * 0.75f, r * 0.16f)), new Color(0.9f, 0.97f, 1f), new Mat(0.9f, 1.5f, 0.6f, 0f, 0.35f));
+                            tmp.Add(Prims.Hex, M(V3(0, 0, 0), E(k * 47f, k * 70f, k * 31f), V3(r * 0.16f, r * 0.75f, r * 0.16f)), new Color(0.72f, 0.88f, 1f), new Mat(0.9f, 1.2f, 0.4f, 0f, 0.1f));
                         return;
                     case Kind.Bomb:
                         AddPart(tmp, tmpHull, Ball, M(Vector3.zero, V3(r, r, r)), Neon ? new Color(0.3f, 0.12f, 0.02f) : new Color(0.13f, 0.12f, 0.17f), Neon ? new Mat(0.9f, 1.4f, 2.4f, 0f, 0.2f, 0f) : new Mat(0.9f, 1.5f, 0.3f, Px ? 0f : 0.7f));
