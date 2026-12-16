@@ -51,13 +51,11 @@ namespace BalloonSiege
             Input.multiTouchEnabled = true;
             cam = Camera.main;
             if (cam == null) { var go = new GameObject("Main Camera") { tag = "MainCamera" }; cam = go.AddComponent<Camera>(); go.AddComponent<AudioListener>(); }
-            cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.nearClipPlane = -10f; cam.farClipPlane = 10f;
-            cam.transform.position = new Vector3(0, 0, -5f);
+            cam.depth = 0f;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.enabled = false;
             gameObject.AddComponent<Sfx>();
-            draw = new Draw();
+            Init3D();
             LoadFonts();
             th = Theme.Current;
             StartDemo();
@@ -122,14 +120,15 @@ namespace BalloonSiege
 
         void LateUpdate()
         {
-            cam.backgroundColor = th.bg;
-            draw.Clear();
             bool play = screen == Scr.Play;
             RenderWorld(play ? sim : demo);
-            draw.Submit(cam);
         }
 
-        /// <summary>Fits the field (20 wide, ground to ceiling) under the top bar.</summary>
+        const float Fov = 30f, Pitch = 7f;
+        public float camDist = 26f;
+
+        /// <summary>A perspective camera under the top bar that always fits the play field (20 wide, ground to
+        /// ceiling); wider screens see more of the 3D scenery at the sides.</summary>
         void Layout()
         {
             gs = Screen.height / 1080f;
@@ -139,17 +138,26 @@ namespace BalloonSiege
             safeR = (Screen.width - sa.xMax) / gs;
             safeTop = (Screen.height - sa.yMax) / gs;
             safeBot = sa.y / gs;
-            float top = HudH + safeTop + 6f;
-            float availH = VH - top - safeBot - 6f;
-            float availW = VW - safeL - safeR - 30f;
-            ppu = Mathf.Min(availH / (FieldTop - FieldBottom), availW / (Sim.HalfW * 2f + 0.6f));
-            cam.orthographicSize = VH * 0.5f / ppu;
-            float areaCenter = top + availH * 0.5f;
-            float midY = (FieldTop + FieldBottom) * 0.5f;
-            float camY = midY + (areaCenter - VH * 0.5f) / ppu;
-            float camX = (safeR - safeL) * 0.5f / ppu;
+            float top = HudH + safeTop;
+            float availH = Mathf.Max(100f, VH - top - safeBot);
+            cam.rect = new Rect(0f, safeBot / VH, 1f, availH / VH);
+            cam.orthographic = false;
+            cam.fieldOfView = Fov;
+            cam.nearClipPlane = 0.5f; cam.farClipPlane = 400f;
+            float aspect = VW / availH;
+            float tanV = Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
+            float halfH = (FieldTop - FieldBottom) * 0.5f + 0.45f;
+            float halfW = Sim.HalfW + 1.3f;
+            camDist = Mathf.Max(halfH / tanV, halfW / (tanV * aspect));
+            float midY = (FieldTop + FieldBottom) * 0.5f + 0.25f;
+            float perPx = 2f * camDist * tanV / availH;
+            float offX = (safeR - safeL) * 0.5f * perPx;
+            var rot = Quaternion.Euler(Pitch, 0f, 0f);
+            var target = new Vector3(offX, midY, 0f);
             var sh = shake > 0f ? Random.insideUnitCircle * shake : Vector2.zero;
-            cam.transform.position = new Vector3(camX + sh.x, camY + sh.y, -5f);
+            cam.transform.rotation = rot;
+            cam.transform.position = target - rot * Vector3.forward * camDist + new Vector3(sh.x, sh.y, 0f);
+            ppu = 1f / perPx;
         }
 
         Vector2 WorldToGui(Vector2 w)
@@ -822,7 +830,7 @@ namespace BalloonSiege
         void Popup(Vector2 at, string s, Color c, float len) { popups.Add(new PopupMsg { p = at, text = s, c = c, len = len }); if (popups.Count > 8) popups.RemoveAt(0); }
 
         // ------------------------------------------------------------------ particles
-        struct Part { public Vector2 p, v; public float life, max, size, rot, spin; public Color c; public int style; }
+        struct Part { public Vector2 p, v; public float z, vz, life, max, size, rot, spin; public Color c; public int style; }
         readonly List<Part> particles = new List<Part>();
 
         /// <summary>style: 0 pieces, 1 confetti, 2 stars, 3 hearts, 4 sparks, 5 bubbles, 6 fireworks, 7 ring flash.</summary>
@@ -839,7 +847,7 @@ namespace BalloonSiege
                 if (style == 5) col = Color.Lerp(c, Color.white, 0.6f);
                 particles.Add(new Part
                 {
-                    p = at + Random.insideUnitCircle * 0.25f, v = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * sp,
+                    p = at + Random.insideUnitCircle * 0.25f, v = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * sp, z = Random.Range(-0.3f, 0.3f), vz = Random.Range(-3f, 2f),
                     life = 0f, max = Random.Range(0.4f, 0.85f) * (style == 6 ? 1.4f : 1f), size = Random.Range(0.06f, 0.14f),
                     rot = Random.Range(0f, 360f), spin = Random.Range(-500f, 500f), c = col, style = style,
                 });
@@ -853,7 +861,7 @@ namespace BalloonSiege
             for (int i = particles.Count - 1; i >= 0; i--)
             {
                 var q = particles[i];
-                q.life += dt; q.p += q.v * dt; q.v *= 1f - 2.6f * dt;
+                q.life += dt; q.p += q.v * dt; q.z += q.vz * dt; q.v *= 1f - 2.6f * dt; q.vz *= 1f - 2.6f * dt;
                 if (q.style == 5) q.v += new Vector2(0f, 1.4f) * dt;
                 else if (q.style != 7) q.v += new Vector2(0f, -6f) * dt;
                 if (q.life >= q.max) particles.RemoveAt(i); else particles[i] = q;

@@ -21,17 +21,24 @@ namespace BalloonSiege
         readonly Mesh mesh;
         readonly Material mat;
 
-        public Draw()
+        /// <summary>Depth of the next shapes (the 3D world: 0 is the play plane, + is further away).</summary>
+        public float z;
+
+        /// <summary>queue: render queue (1000 = behind everything, 3000 = with the see-through objects).
+        /// depthTest: hidden behind nearer 3D objects.</summary>
+        public Draw(int queue = 3000, bool depthTest = false)
         {
             mesh = new Mesh { name = "Shapes" };
             mesh.MarkDynamic();
             var sh = Resources.Load<Shader>("Shape");
             if (sh == null) sh = Shader.Find("BalloonSiege/Shape");
-            mat = new Material(sh);
+            mat = new Material(sh) { renderQueue = queue };
+            mat.SetFloat("_ZTest", depthTest ? 4f : 8f);
         }
 
         public void Clear()
         {
+            z = 0f;
             v.Clear(); c.Clear(); u0.Clear(); u1.Clear(); u2.Clear(); u3.Clear(); idx.Clear();
         }
 
@@ -48,7 +55,7 @@ namespace BalloonSiege
             {
                 float lx = (k == 0 || k == 3) ? -e.x : e.x;
                 float ly = (k < 2) ? -e.y : e.y;
-                v.Add(new Vector3(center.x + lx * cs - ly * sn, center.y + lx * sn + ly * cs, 0f));
+                v.Add(new Vector3(center.x + lx * cs - ly * sn, center.y + lx * sn + ly * cs, z));
                 c.Add(fill);
                 u0.Add(new Vector4(lx, ly, half.x, half.y));
                 u1.Add(new Vector4(radius, shape, border, glow));
@@ -70,7 +77,7 @@ namespace BalloonSiege
             {
                 float lx = (k == 0 || k == 3) ? -half.x : half.x;
                 float ly = (k < 2) ? -half.y : half.y;
-                v.Add(new Vector3(center.x + lx, center.y + ly, 0f));
+                v.Add(new Vector3(center.x + lx, center.y + ly, z));
                 c.Add(k < 2 ? bottom : top);
                 u0.Add(new Vector4(lx, ly, half.x + 1f, half.y + 1f));
                 u1.Add(new Vector4(0f, SRect, 0f, 0f));

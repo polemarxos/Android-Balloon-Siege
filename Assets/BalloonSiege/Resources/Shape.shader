@@ -6,12 +6,13 @@
 // uv3 = second colour (border / pattern / glow for filled-dark shapes)
 Shader "BalloonSiege/Shape"
 {
+    Properties { _ZTest ("ZTest", Float) = 8 }
     SubShader
     {
         Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
-        ZTest Always
+        ZTest [_ZTest]
         Cull Off
 
         Pass
