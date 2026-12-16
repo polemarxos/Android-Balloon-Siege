@@ -66,38 +66,38 @@ namespace BalloonSiege
             switch (layout)
             {
                 case 1: // one platform in the middle with a ladder
-                    AddBlock(d, 0f, 3.9f, 3.2f, BH, true);
-                    AddLadder(d, 2.4f, 3.9f + BH);
+                    AddBlock(d, 0f, 3.3f, 3.2f, BH, true);
+                    AddLadder(d, 2.4f, 3.3f + BH);
                     break;
                 case 2: // two side platforms
-                    AddBlock(d, -6.6f, 3.6f, 2.6f, BH, true);
-                    AddBlock(d, 6.6f, 3.6f, 2.6f, BH, true);
-                    AddLadder(d, -5.0f, 3.6f + BH);
-                    AddLadder(d, 5.0f, 3.6f + BH);
+                    AddBlock(d, -6.6f, 3.05f, 2.6f, BH, true);
+                    AddBlock(d, 6.6f, 3.05f, 2.6f, BH, true);
+                    AddLadder(d, -5.0f, 3.05f + BH);
+                    AddLadder(d, 5.0f, 3.05f + BH);
                     break;
                 case 3: // a row of breakable blocks
-                    for (int i = -3; i <= 3; i++) if (i != 0) AddBlock(d, i * 2.3f, 5.6f, 0.75f, BH, false, n > 20 ? 2 : 1);
+                    for (int i = -3; i <= 3; i++) if (i != 0) AddBlock(d, i * 2.3f, 4.75f, 0.75f, BH, false, n > 20 ? 2 : 1);
                     break;
                 case 4: // floating breakables here and there
                     for (int i = 0; i < 5; i++)
                     {
                         float x = -7.5f + i * 3.75f + (float)(r.NextDouble() - 0.5) * 0.8f;
-                        float y = 4.4f + (i % 2) * 1.8f;
+                        float y = 3.75f + (i % 2) * 1.55f;
                         AddBlock(d, x, y, 0.65f, BH, i % 3 == 1 && n > 15, 1);
                     }
                     break;
                 case 5: // a steel bar up high and two breakable ledges
-                    AddBlock(d, 0f, 6.3f, 2.4f, BH, true);
-                    AddBlock(d, -6.2f, 3.2f, 1.1f, BH, false, 2);
-                    AddBlock(d, 6.2f, 3.2f, 1.1f, BH, false, 2);
+                    AddBlock(d, 0f, 5.35f, 2.4f, BH, true);
+                    AddBlock(d, -6.2f, 2.75f, 1.1f, BH, false, 2);
+                    AddBlock(d, 6.2f, 2.75f, 1.1f, BH, false, 2);
                     break;
                 case 6: // steps going up
-                    for (int i = 0; i < 4; i++) AddBlock(d, -7.6f + i * 2.0f, 1.6f + i * 1.25f, 0.8f, BH, i % 2 == 0, 2);
-                    AddBlock(d, 6.8f, 4.6f, 2.2f, BH, true);
-                    AddLadder(d, 5.4f, 4.6f + BH);
+                    for (int i = 0; i < 4; i++) AddBlock(d, -7.6f + i * 2.0f, 1.65f + i * 1.0f, 0.8f, BH, i % 2 == 0, 2);
+                    AddBlock(d, 6.8f, 3.9f, 2.2f, BH, true);
+                    AddLadder(d, 5.4f, 3.9f + BH);
                     break;
                 case 7: // two pillars of breakables
-                    for (int i = 0; i < 3; i++) { AddBlock(d, -4.2f, 3.4f + i * 0.7f, 0.5f, BH, false); AddBlock(d, 4.2f, 3.4f + i * 0.7f, 0.5f, BH, false); }
+                    for (int i = 0; i < 3; i++) { AddBlock(d, -4.2f, 2.9f + i * 0.66f, 0.5f, BH, false); AddBlock(d, 4.2f, 2.9f + i * 0.66f, 0.5f, BH, false); }
                     break;
             }
 
@@ -109,7 +109,7 @@ namespace BalloonSiege
             {
                 d.bossHp = 12 + 3 * (n / 10);
                 d.bossName = BossName(n);
-                d.balloons.Add(new StageDef.BalloonDef { p = new Vector2(-6f, 7.4f), size = 3, kind = Kind.Boss, dir = -1 });
+                d.balloons.Add(new StageDef.BalloonDef { p = new Vector2(-6f, 6.3f), size = 3, kind = Kind.Boss, dir = -1 });
                 budget = Mathf.Min(budget / 3, 14);
             }
             int count = 0, side = r.Next(2) == 0 ? -1 : 1;
@@ -126,13 +126,13 @@ namespace BalloonSiege
                 // start away from the middle (where the player stands) and drift outwards first
                 float x = side * (3.6f + (count / 2) * 2.6f) + (float)(r.NextDouble() - 0.5) * 0.8f;
                 x = Mathf.Clamp(x, -8.4f, 8.4f);
-                float y = 7.6f - (3 - s) * 0.4f;
+                float y = 6.4f - (3 - s) * 0.35f;
                 d.balloons.Add(new StageDef.BalloonDef { p = new Vector2(x, y), size = s, kind = kind, dir = side });
                 side = -side;
                 count++;
             }
-            if (bombOk && r.NextDouble() < 0.6) { float bx = (r.Next(2) == 0 ? -1f : 1f) * (4f + (float)r.NextDouble() * 4f); d.balloons.Add(new StageDef.BalloonDef { p = new Vector2(bx, 8.6f), size = 1, kind = Kind.Bomb, dir = bx > 0 ? 1 : -1 }); }
-            if (n >= 3 && r.NextDouble() < 0.45) d.balloons.Add(new StageDef.BalloonDef { p = new Vector2((float)(r.NextDouble() - 0.5) * 14f, 9.2f), size = 0, kind = Kind.Gold, dir = -1 });
+            if (bombOk && r.NextDouble() < 0.6) { float bx = (r.Next(2) == 0 ? -1f : 1f) * (4f + (float)r.NextDouble() * 4f); d.balloons.Add(new StageDef.BalloonDef { p = new Vector2(bx, 7.3f), size = 1, kind = Kind.Bomb, dir = bx > 0 ? 1 : -1 }); }
+            if (n >= 3 && r.NextDouble() < 0.45) d.balloons.Add(new StageDef.BalloonDef { p = new Vector2((float)(r.NextDouble() - 0.5) * 14f, 7.9f), size = 0, kind = Kind.Gold, dir = -1 });
 
             int pops = 0;
             foreach (var b in d.balloons) pops += b.kind == Kind.Boss ? d.bossHp * 3 : (1 << (b.size + 1)) - 1;

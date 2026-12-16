@@ -688,24 +688,25 @@ namespace BalloonSiege
             for (int k = -1; k <= 1; k += 2)
             {
                 float x = k * (Sim.HalfW + 0.55f);
+                float H = Sim.Ceil / 10.6f;
                 if (Neon)
                 {
-                    scene.Add(Prims.Cyl, M(V3(x, 5.5f, 0.3f), V3(0.22f, 5.5f, 0.22f)), new Color(0.05f, 0.04f, 0.1f), new Mat(0.9f, 1.4f, 1.2f, 0f, 0f, 0f));
-                    for (int i = 0; i < 6; i++) scene.Add(Prims.Cyl, M(V3(x, 0.3f + i * 2.1f, 0.3f), V3(0.26f, 0.03f, 0.26f)), th.groundTop, MatGlow(0.6f));
-                    scene.Add(Prims.Sphere, M(V3(x, 11.3f, 0.3f), V3(0.28f, 0.28f, 0.28f)), th.accent, MatGlow(0.8f));
+                    scene.Add(Prims.Cyl, M(V3(x, 5.5f * H, 0.3f), V3(0.22f, 5.5f * H, 0.22f)), new Color(0.05f, 0.04f, 0.1f), new Mat(0.9f, 1.4f, 1.2f, 0f, 0f, 0f));
+                    for (int i = 0; i < 6; i++) scene.Add(Prims.Cyl, M(V3(x, 0.3f + i * 2.1f * H, 0.3f), V3(0.26f, 0.03f, 0.26f)), th.groundTop, MatGlow(0.6f));
+                    scene.Add(Prims.Sphere, M(V3(x, 11.3f * H, 0.3f), V3(0.28f, 0.28f, 0.28f)), th.accent, MatGlow(0.8f));
                     continue;
                 }
                 // a stone column with a base and a capital
                 var c = Color.Lerp(th.steel, th.far, 0.35f);
                 scene.AddRounded(M(V3(x, 0.25f, 0.3f), Vector3.one), V3(0.55f, 0.25f, 0.55f), 0.06f, c * 0.95f, MatStone);
-                scene.Add(Prims.Cyl, M(V3(x, 5.6f, 0.3f), V3(0.36f, 5.1f, 0.36f)), c, MatStone);
+                scene.Add(Prims.Cyl, M(V3(x, 0.5f + 5.1f * H, 0.3f), V3(0.36f, 5.1f * H, 0.36f)), c, MatStone);
                 for (int f = 0; f < 8; f++)
                 {
                     float a = f * Mathf.PI / 4f;
-                    scene.Add(Prims.Cyl, M(V3(x + Mathf.Cos(a) * 0.35f, 5.6f, 0.3f + Mathf.Sin(a) * 0.35f), V3(0.05f, 5.1f, 0.05f)), c * 0.9f, MatStone);
+                    scene.Add(Prims.Cyl, M(V3(x + Mathf.Cos(a) * 0.35f, 0.5f + 5.1f * H, 0.3f + Mathf.Sin(a) * 0.35f), V3(0.05f, 5.1f * H, 0.05f)), c * 0.9f, MatStone);
                 }
-                scene.AddRounded(M(V3(x, 10.85f, 0.3f), Vector3.one), V3(0.6f, 0.2f, 0.6f), 0.06f, c * 0.95f, MatStone);
-                scene.AddRounded(M(V3(x, 11.15f, 0.3f), Vector3.one), V3(0.7f, 0.12f, 0.7f), 0.05f, c, MatStone);
+                scene.AddRounded(M(V3(x, 0.5f + 10.2f * H + 0.15f, 0.3f), Vector3.one), V3(0.6f, 0.2f, 0.6f), 0.06f, c * 0.95f, MatStone);
+                scene.AddRounded(M(V3(x, 0.5f + 10.2f * H + 0.45f, 0.3f), Vector3.one), V3(0.7f, 0.12f, 0.7f), 0.05f, c, MatStone);
             }
         }
 
@@ -985,7 +986,7 @@ namespace BalloonSiege
                 float z = 28f + (i % 3) * 9f;
                 float span = 90f;
                 float x = Mathf.Repeat(i * 17.3f + T * (0.25f + (i % 3) * 0.08f), span) - span * 0.5f;
-                float y = 13f + (i % 4) * 2.2f;
+                float y = 11.2f + (i % 4) * 2f;
                 float s = 1.4f + (i % 3) * 0.5f;
                 Graphics.DrawMesh(cloudModel.solid, M(V3(x, y, z), V3(s, s, s)), litMat, 0, cam, 0, null, false, false);
             }

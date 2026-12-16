@@ -98,13 +98,13 @@ namespace BalloonSiege
     /// </summary>
     public class Sim
     {
-        public const float HalfW = 10f, Ceil = 10.6f, G = 14f;
-        public const float PW = 0.36f, PH = 1.05f, WalkSpeed = 5.2f, ClimbSpeed = 4.4f;
-        public const float BossR = 2.0f;
-        public static readonly float[] Radius = { 0.27f, 0.52f, 0.9f, 1.38f };
-        static readonly float[] Apex = { 2.7f, 4.3f, 6.2f, 7.7f };
+        public const float HalfW = 10f, Ceil = 9.0f, G = 14f;
+        public const float PW = 0.4f, PH = 1.15f, WalkSpeed = 5.2f, ClimbSpeed = 4.4f;
+        public const float BossR = 2.2f;
+        public static readonly float[] Radius = { 0.3f, 0.57f, 0.99f, 1.52f };
+        static readonly float[] Apex = { 2.35f, 3.65f, 5.25f, 6.5f };
         static readonly int[] PopScore = { 200, 150, 100, 50 };
-        public const float VX = 2.3f;
+        public const float VX = 2.15f;
 
         public readonly Player[] pl = { new Player(), new Player() };
         public readonly List<Balloon> balloons = new List<Balloon>();
@@ -424,7 +424,7 @@ namespace BalloonSiege
             bool hex = b.kind == Kind.Hex;
             if (!hex) b.v.y -= G * dt;
             b.p += b.v * dt;
-            float bounce = b.kind == Kind.Boss ? Mathf.Sqrt(2f * G * 7.2f) : BounceV(b.size);
+            float bounce = b.kind == Kind.Boss ? Mathf.Sqrt(2f * G * 6.1f) : BounceV(b.size);
             if (b.p.x - r < -HalfW) { b.p.x = -HalfW + r; b.v.x = Mathf.Abs(b.v.x); }
             if (b.p.x + r > HalfW) { b.p.x = HalfW - r; b.v.x = -Mathf.Abs(b.v.x); }
             if (b.p.y - r < 0f) { b.p.y = r; b.v.y = hex ? Mathf.Abs(b.v.y) : bounce; }

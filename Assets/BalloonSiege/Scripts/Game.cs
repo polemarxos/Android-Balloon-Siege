@@ -37,7 +37,7 @@ namespace BalloonSiege
         // layout (virtual pixels: the screen is always 1080 high)
         float gs = 1f, VW = 1920f, VH = 1080f, ppu = 80f, safeL, safeR, safeTop, safeBot;
         const float HudH = 92f;
-        const float FieldBottom = -1.3f, FieldTop = Sim.Ceil + 0.15f;
+        const float FieldBottom = -0.75f, FieldTop = Sim.Ceil + 0.1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -149,10 +149,10 @@ namespace BalloonSiege
             cam.nearClipPlane = 0.5f; cam.farClipPlane = 400f;
             float aspect = VW / availH;
             float tanV = Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
-            float halfH = (FieldTop - FieldBottom) * 0.5f + 0.45f;
+            float halfH = (FieldTop - FieldBottom) * 0.5f + 0.3f;
             float halfW = Sim.HalfW + 1.3f;
             camDist = Mathf.Max(halfH / tanV, halfW / (tanV * aspect));
-            float midY = (FieldTop + FieldBottom) * 0.5f + 0.25f;
+            float midY = (FieldTop + FieldBottom) * 0.5f + 0.15f;
             float perPx = 2f * camDist * tanV / availH;
             float offX = (safeR - safeL) * 0.5f * perPx;
             var rot = Quaternion.Euler(Pitch, 0f, 0f);
