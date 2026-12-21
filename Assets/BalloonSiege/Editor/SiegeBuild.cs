@@ -29,7 +29,8 @@ namespace BalloonSiege.EditorTools
 
             PlayerSettings.productName = "Balloon Siege";
             PlayerSettings.companyName = "polemarxos";
-            PlayerSettings.bundleVersion = "1.0.0";
+            // the version name comes from version.txt (the CI build can still override it)
+            PlayerSettings.bundleVersion = System.IO.File.Exists("version.txt") ? System.IO.File.ReadAllText("version.txt").Trim() : "1.0.0";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.polemarxos.balloonsiege");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
