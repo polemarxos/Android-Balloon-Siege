@@ -47,6 +47,7 @@ namespace BalloonSiege
 
         void Awake()
         {
+            Invoke(nameof(StartUpdateCheckAuto), 3f);
             Application.targetFrameRate = 60;
             Input.multiTouchEnabled = true;
             cam = Camera.main;
@@ -77,6 +78,7 @@ namespace BalloonSiege
 
         void OnApplicationPause(bool p)
         {
+            ResumedCheck(p);
             if (p) { Save.Flush(); if (screen == Scr.Play && mode != Mode.Guest) paused = true; }
         }
 

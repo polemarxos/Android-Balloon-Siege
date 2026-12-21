@@ -84,6 +84,8 @@ namespace BalloonSiege
         public static void SetUpOn(string id, bool on) => PlayerPrefs.SetInt("upon_" + id, on ? 1 : 0);
         /// <summary>Graphics quality: 0 low, 1 medium, 2 high.</summary>
         public static int Quality { get => Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2); set => PlayerPrefs.SetInt("quality", Mathf.Clamp(value, 0, 2)); }
+        /// <summary>Download updates by itself (true) or ask first (false).</summary>
+        public static bool AutoUpdate { get => PlayerPrefs.GetInt("autoupdate", 1) == 1; set => PlayerPrefs.SetInt("autoupdate", value ? 1 : 0); }
         public static int Music { get => PlayerPrefs.GetInt("music", 1); set => PlayerPrefs.SetInt("music", value); }
 
         public static void Flush() => PlayerPrefs.Save();

@@ -316,6 +316,7 @@ namespace BalloonSiege
             if (Btn(new Rect(bx + hw + 20, ry + 106, hw, 88), "AWARDS " + Achievements.DoneCount() + "/" + Achievements.All.Length, 1, 28)) Go(Scr.Awards);
             if (Btn(new Rect(bx, ry + 212, hw, 76), "HOW TO PLAY", 2, 26)) Go(Scr.Help);
             if (Btn(new Rect(bx + hw + 20, ry + 212, hw, 76), "SETTINGS", 2, 26)) Go(Scr.Settings);
+            UpdateCard(new Rect(bx, ry + 306, bw, 136));
 
             var f = Festival.Current;
             if (f != Fest.None) EventCard(new Rect(lx, VH - safeBot - 300, Mathf.Min(lw, 760), 200), f);
@@ -676,9 +677,15 @@ namespace BalloonSiege
             if (Btn(new Rect(x + hw2 + 20f, y, hw2, 90), "BUTTONS: " + sz[Save.PadSize], 1, 32)) Save.PadSize = (Save.PadSize + 1) % 3;
             y += 110f;
             string[] q = { "LOW", "MEDIUM", "HIGH" };
-            if (Btn(new Rect(x, y, w, 90), "GRAPHICS: " + q[Save.Quality], 1, 32)) { Save.Quality = (Save.Quality + 1) % 3; ApplyQuality(); Note(Save.Quality == 0 ? "Low: smooth on older phones" : Save.Quality == 1 ? "Medium: balanced" : "High: every effect on"); }
+            if (Btn(new Rect(x, y, hw2, 90), "GRAPHICS: " + q[Save.Quality], 1, 32)) { Save.Quality = (Save.Quality + 1) % 3; ApplyQuality(); Note(Save.Quality == 0 ? "Low: smooth on older phones" : Save.Quality == 1 ? "Medium: balanced" : "High: every effect on"); }
+            if (Btn(new Rect(x + hw2 + 20f, y, hw2, 90), "UPDATES: " + (Save.AutoUpdate ? "AUTO" : "ASK"), 1, 32))
+            {
+                Save.AutoUpdate = !Save.AutoUpdate;
+                Note(Save.AutoUpdate ? "New versions download by themselves; you tap Install" : "The game asks before downloading a new version");
+                StartUpdateCheck(true);
+            }
             y += 120f;
-            Txt(new Rect(x, y, w, 150), "Music: Juhani Junkala (CC0). Sounds: Kenney, AntumDeluge and OpenGameArt (CC0). 3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
+            Txt(new Rect(x, y, w, 150), "Version " + Application.version + ".  Music: Juhani Junkala (CC0). Sounds: Kenney, AntumDeluge and OpenGameArt (CC0). 3D models: Kenney (kenney.nl, CC0). Fonts: Press Start 2P, Orbitron, Fredoka, Bungee, Nunito, Creepster, Pacifico, Lilita One (SIL OFL); Chewy, Mountains of Christmas (Apache 2.0)", 20, th.dim, TextAnchor.UpperCenter, Body, true);
             Save.Flush();
         }
 
