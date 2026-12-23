@@ -1,0 +1,81 @@
+name: Video recording
+
+# Trailer footage, on the "video" branch only: builds the desktop copy and runs it with -video, which plays a staged
+# tour and saves every frame (30 a second), the sounds and the scene marks. Nothing is released from this branch.
+on:
+  push:
+    branches: [video]
+  workflow_dispatch:
+
+concurrency:
+  group: video
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Record the trailer footage
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Linux-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Linux-
+      - name: Get the Unity image (from a mirror if Docker Hub is down)
+        run: |
+          IMG=unityci/editor:ubuntu-6000.0.73f1-linux-il2cpp-3
+          for i in 1 2 3; do docker pull -q "$IMG" && exit 0; sleep 15; done
+          docker pull -q "mirror.gcr.io/$IMG" && docker tag "mirror.gcr.io/$IMG" "$IMG"
+      - name: Build desktop copy
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          buildName: BalloonSiege
+          buildMethod: BalloonSiege.EditorTools.SiegeBuild.BuildLinux
+          versioning: None
+
+      - name: Record
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglu1-mesa ffmpeg pulseaudio
+          # a virtual sound card, so the game's audio system starts (its sound is taken frame by frame, not from here)
+          pulseaudio -D --exit-idle-time=-1 || true
+          sleep 2
+          pactl load-module module-null-sink sink_name=v || true
+          pactl set-default-sink v || true
+          sudo chown -R "$USER" build || true
+          BIN=$(find build -name 'BalloonSiege.x86_64' -type f | head -1)
+          echo "Binary: $BIN"
+          chmod +x "$BIN"
+          mkdir -p video
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 6000 xvfb-run -a -s "-screen 0 1560x720x24" "$BIN" \
+            -screen-fullscreen 0 -screen-width 1560 -screen-height 720 -force-glcore \
+            -video "$PWD/video" -logFile "$PWD/video/player.log" || echo "player exited with $?"
+          echo "frames: $(ls video/frames | wc -l)"
+          ffmpeg -v error -framerate 30 -i video/frames/f%05d.jpg -c:v libx264 -crf 16 -preset veryfast -pix_fmt yuv420p video/raw.mp4
+          rm -rf video/frames
+          ls -la video
+
+      - name: Upload the footage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: video
